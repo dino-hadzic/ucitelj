@@ -12,10 +12,22 @@ assessment. It works with many AI providers.
 
 ## Quick start (local)
 
-Requirements: Node ≥ 20.10, Docker (for Postgres).
+The easiest way: run the launcher. It downloads what's missing (Node.js and a portable PostgreSQL), creates `.env`
+with a fresh encryption key, migrates, builds and starts the app, and opens a setup page in your browser at
+<http://127.0.0.1:3999>. You don't need Docker or admin/root rights.
+
+| | Start | Full guide |
+|---|---|---|
+| **Windows** | Double-click `start.bat` | [docs/SETUP-WINDOWS.md](docs/SETUP-WINDOWS.md) |
+| **Linux** (and macOS) | `./start.sh` | [docs/SETUP-LINUX.md](docs/SETUP-LINUX.md) |
+
+Keep the launcher window open while you use the app. Closing it stops the app and the database.
+
+<details>
+<summary>Manual setup (Node ≥ 20.10 + Docker)</summary>
 
 ```bash
-npm install
+npm ci
 cp .env.example .env
 # generate the encryption key and paste it into APP_ENCRYPTION_KEY:
 openssl rand -base64 32
@@ -24,13 +36,18 @@ npx prisma migrate deploy       # apply migrations
 npm run dev                     # http://localhost:3000
 ```
 
+</details>
+
+Then:
+
 1. Register an account.
 2. Open **Settings → AI configuration → Add AI provider**. Pick a provider, paste a key (or point at a local server),
    then use **List models** and **Test**.
 3. Go back to the dialogue and type *“Teach me …”*. A plain question (*“What is …?”*) gets a normal answer; a teaching
    request starts the course.
 
-No key at hand? Set `ENABLE_MOCK_PROVIDER=true` in `.env` and add **Scripted mock (development only)**. It is a
+No key at hand? Set `ENABLE_MOCK_PROVIDER=true` in `.env`, choose **Development** mode in the launcher (production
+refuses the mock), and add **Scripted mock (development only)**. It is a
 deterministic script, not an AI, and is meant for trying the UI and the engine lifecycle.
 
 ## Using it
@@ -50,6 +67,7 @@ triggers a targeted check; it never raises a level by itself.
 
 ## Documentation
 
+* [docs/SETUP-WINDOWS.md](docs/SETUP-WINDOWS.md) and [docs/SETUP-LINUX.md](docs/SETUP-LINUX.md): installation, launcher, troubleshooting
 * [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): system design, invariants, security, risks
 * [docs/TUTORING_ENGINE.md](docs/TUTORING_ENGINE.md): how the Socratic rules are enforced
 * [docs/PROVIDERS.md](docs/PROVIDERS.md): provider integration guide and honest tested/untested status
