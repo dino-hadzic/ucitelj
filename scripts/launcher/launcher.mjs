@@ -53,7 +53,6 @@ const logStream = fs.createWriteStream(LOG_FILE, { flags: "w" });
 function log(line, source = "launcher") {
   for (const raw of String(line).replace(/\r/g, "").split("\n")) {
     if (!raw.trim()) continue;
-    // eslint-disable-next-line no-control-regex
     const text = raw.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "");
     const entry = { t: Date.now(), source, text };
     logLines.push(entry);
@@ -469,7 +468,7 @@ async function startDocker() {
   throw new Error("The Postgres container did not become healthy within 60 s. See `docker logs ucitelj-postgres`.");
 }
 
-async function useExternal() {
+async function configureExternal() {
   const url = config.externalUrl.trim();
   if (!/^postgres(ql)?:\/\//.test(url)) throw new Error("Enter a PostgreSQL URL like postgresql://user:password@host:5432/ucitelj");
   if (readEnv().DATABASE_URL !== url) setEnv({ DATABASE_URL: url });
@@ -480,7 +479,7 @@ async function ensureDb() {
   setStep("db", "running", "");
   if (config.dbMode === "embedded") await startEmbedded();
   else if (config.dbMode === "docker") await startDocker();
-  else await useExternal();
+  else await configureExternal();
 }
 
 async function migrate() {
