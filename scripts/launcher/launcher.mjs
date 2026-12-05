@@ -611,7 +611,7 @@ async function stopDb() {
 // ------------------------------------------------------------------ actions
 
 async function action(name, fn) {
-  if (busy) throw new Error(`Busy: ${busy}`);
+  if (busy) return;
   busy = name;
   lastError = null;
   try {
@@ -781,6 +781,8 @@ const server = http.createServer(async (req, res) => {
     // Custom header => browsers must preflight cross-origin requests, which we never allow.
     if (req.headers["x-launcher-token"] !== TOKEN) return json(res, 403, { error: "bad token" });
     const body = await readBody(req);
+    if (busy && ["/api/start", "/api/stop", "/api/restart", "/api/update"].includes(url.pathname))
+      return json(res, 409, { error: `Busy: ${busy}` });
     switch (url.pathname) {
       case "/api/config": {
         const next = { ...config };
