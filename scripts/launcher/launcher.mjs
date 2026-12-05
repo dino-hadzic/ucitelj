@@ -749,6 +749,12 @@ function lanUrls() {
 /** Hide the password of a database URL; the UI sends the masked value back unchanged when it isn't edited. */
 const maskUrl = (u) => (u ? u.replace(/^(\w+:\/\/[^:/@]*:)[^@]*@/, "$1••••@") : u);
 
+/** Put the saved password back when the UI sends a (possibly edited) URL that still has the masked password. */
+function unmaskUrl(incoming, saved) {
+  const pw = saved.match(/^\w+:\/\/[^:/@]*:([^@]*)@/)?.[1];
+  return pw === undefined ? incoming : incoming.replace(/^(\w+:\/\/[^:/@]*:)••••@/, (_, head) => `${head}${pw}@`);
+}
+
 let aiCache = { at: 0, value: [] };
 async function status() {
   if (Date.now() - aiCache.at > 10_000) aiCache = { at: Date.now(), value: await detectLocalAI() };
@@ -822,7 +828,7 @@ const server = http.createServer(async (req, res) => {
       case "/api/config": {
         const next = { ...config };
         if (["embedded", "docker", "external"].includes(body.dbMode)) next.dbMode = body.dbMode;
-        if (typeof body.externalUrl === "string" && body.externalUrl.trim() !== maskUrl(config.externalUrl)) next.externalUrl = body.externalUrl.trim();
+        if (typeof body.externalUrl === "string") next.externalUrl = unmaskUrl(body.externalUrl.trim(), config.externalUrl);
         if (next.dbMode === "external" && next.externalUrl && !PG_URL_RE.test(next.externalUrl))
           return json(res, 400, { error: "Enter a PostgreSQL URL like postgresql://user:password@host:5432/ucitelj" });
         if (body.appPort !== undefined) {
