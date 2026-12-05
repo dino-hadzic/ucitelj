@@ -11,7 +11,7 @@
   main { max-width:880px; margin:0 auto; padding:24px 16px 48px; display:grid; gap:16px; }
   h1 { margin:0; font-size:1.4rem; letter-spacing:.2em; color:var(--accent); }
   h2 { margin:0 0 10px; font-size:.85rem; letter-spacing:.18em; text-transform:uppercase; color:var(--accent); }
-  a { color:var(--accent); }
+  a { color:var(--accent); } a[aria-disabled] { color:var(--dim); cursor:not-allowed; }
   .frame { background:var(--panel); padding:18px; clip-path:polygon(0 var(--px),var(--px) var(--px),var(--px) 0,calc(100% - var(--px)) 0,calc(100% - var(--px)) var(--px),100% var(--px),100% calc(100% - var(--px)),calc(100% - var(--px)) calc(100% - var(--px)),calc(100% - var(--px)) 100%,var(--px) 100%,var(--px) calc(100% - var(--px)),0 calc(100% - var(--px)));
     box-shadow: inset var(--px) 0 0 var(--b,var(--text)), inset calc(var(--px)*-1) 0 0 var(--b,var(--text)), inset 0 var(--px) 0 var(--b,var(--text)), inset 0 calc(var(--px)*-1) 0 var(--b,var(--text)); }
   .frame.accent { --b:var(--accent); } .frame.dim { --b:var(--dim); }
@@ -109,8 +109,8 @@
   <section class="frame dim" id="nextSteps">
     <h2>First steps in the app</h2>
     <ol class="next">
-      <li><a data-app="/register" href="#">Create an account</a> (it stays on this computer).</li>
-      <li>Open <a data-app="/settings?tab=ai" href="#">Settings → AI configuration</a> → <b>Add AI provider</b>, paste an API key (OpenAI, Anthropic, Gemini, OpenRouter, …) or pick a local server, then press <b>List models</b> and <b>Test</b>.
+      <li><a data-app="/register">Create an account</a> (it stays on this computer).</li>
+      <li>Open <a data-app="/settings?tab=ai">Settings → AI configuration</a> → <b>Add AI provider</b>, paste an API key (OpenAI, Anthropic, Gemini, OpenRouter, …) or pick a local server, then press <b>List models</b> and <b>Test</b>.
         <span id="localAI" class="ok"></span></li>
       <li>Go back to the dialogue and type <i>“Teach me …”</i>.</li>
     </ol>
@@ -174,7 +174,10 @@ function render() {
   $("dockerState").className = "small " + (st.docker.running ? "ok" : "muted");
   $("localAI").textContent = st.localAI.length ? `Detected on this computer: ${st.localAI.join(", ")} — choose “${st.localAI[0]} (local)”, no key needed.` : "";
   $("dataWhere").textContent = { embedded: ".ucitelj/pgdata", docker: "the Docker volume ucitelj-pgdata", external: "your PostgreSQL server" }[st.config.dbMode];
-  document.querySelectorAll("[data-app]").forEach((a) => { a.href = (st.appUrl || "#") + (st.appUrl ? a.dataset.app : ""); a.target = "_blank"; });
+  document.querySelectorAll("[data-app]").forEach((a) => {
+    if (st.appUrl) { a.href = st.appUrl + a.dataset.app; a.target = "_blank"; a.rel = "noopener"; a.removeAttribute("aria-disabled"); a.title = ""; }
+    else { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); a.title = "Start Učitelj first"; }
+  });
   if (!formLoaded || !formDirty) loadForm();
 }
 
