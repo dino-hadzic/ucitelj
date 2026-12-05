@@ -151,6 +151,7 @@ async function post(path, body = {}) {
   return j;
 }
 
+let clientError = null; // errors from button actions, shown in the same banner as launcher errors
 function render() {
   if (!st) return;
   const running = !!st.appUrl, busy = !!st.busy;
@@ -165,8 +166,9 @@ function render() {
   $("btnStart").disabled = busy;
   for (const id of ["btnOpen", "btnRestart", "btnStop"]) $(id).classList.toggle("hidden", !running && !(id === "btnStop" && busy));
   for (const id of ["btnRestart", "btnStop", "btnUpdate", "btnRebuild", "btnReinstall", "btnSave"]) $(id).disabled = busy;
-  $("err").classList.toggle("hidden", !st.lastError);
-  $("err").textContent = st.lastError ? `Problem: ${st.lastError}` : "";
+  const problem = clientError || st.lastError;
+  $("err").classList.toggle("hidden", !problem);
+  $("err").textContent = problem ? `Problem: ${problem}` : "";
   $("steps").innerHTML = st.steps.map((s) => `<li><span class="${s.status}">${ICON[s.status] || "·"}</span><span>${s.label}</span><span class="d small ${s.status === "error" ? "error" : "muted"}">${esc(s.detail)}</span></li>`).join("");
   $("dockerState").textContent = st.docker.running ? "· detected, running" : st.docker.available ? "· installed but not running" : "· not found";
   $("dockerState").className = "small " + (st.docker.running ? "ok" : "muted");
@@ -211,7 +213,12 @@ $("cfg").addEventListener("submit", async (e) => {
   } catch (err) { $("saved").textContent = err.message; }
   poll();
 });
-const act = (id, fn) => $(id).addEventListener("click", async () => { try { await fn(); } catch (e) { $("toolMsg").textContent = e.message; } poll(); });
+const act = (id, fn) => $(id).addEventListener("click", async () => {
+  clientError = null;
+  $("toolMsg").textContent = "";
+  try { await fn(); } catch (e) { clientError = e.message; }
+  poll();
+});
 act("btnStart", async () => { if (formDirty || st.firstRun) await saveForm(); $("saved").textContent = ""; await post("/api/start"); });
 act("btnStop", () => post("/api/stop"));
 act("btnRestart", async () => { if (formDirty) await saveForm(); $("saved").textContent = ""; await post("/api/restart"); });

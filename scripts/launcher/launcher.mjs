@@ -637,7 +637,7 @@ async function action(name, fn) {
 }
 
 async function startAll({ forceDeps = false, forceBuild = false, open = true } = {}) {
-  for (const s of steps) if (stepState[s.id].status !== "ok" || s.id === "app") stepState[s.id] = { status: "pending", detail: stepState[s.id].detail };
+  for (const s of steps) stepState[s.id] = { status: "pending", detail: "" };
   checkNode();
   if (appChild && appChild.exitCode === null && appSig !== settingsSig()) await stopApp();
   if (forceDeps || stamps().deps !== lockHash()) await stopApp();
