@@ -28,11 +28,11 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
 }
 
 /** What the UI keeps for an error: the safe message plus its code (for the ⓘ explanation). */
-export type UiError = { message: string; code: string };
+export type UiError = { message: string; code: string; detail?: string };
 
 export function toUiError(e: unknown, fallback = "Something went wrong."): UiError {
   if (!(e instanceof ApiError)) return { message: fallback, code: "error" };
   const issue = (e.extra.issues as { path?: (string | number)[]; message?: string }[] | undefined)?.[0];
   const message = e.code === "invalid_input" && issue?.message ? `Invalid input${issue.path?.length ? ` (${issue.path.join(".")})` : ""}: ${issue.message}` : e.message;
-  return { message, code: e.code };
+  return { message, code: e.code, ...(typeof e.extra.reason === "string" ? { detail: e.extra.reason } : {}) };
 }

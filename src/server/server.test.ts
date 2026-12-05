@@ -34,6 +34,13 @@ describe("structured output helpers", () => {
     expect(extractJson('Sure!\n```json\n{"a":1}\n```')).toEqual({ a: 1 });
     expect(extractJson('prefix {"a":{"b":2}} suffix')).toEqual({ a: { b: 2 } });
     expect(() => extractJson("no json here")).toThrow();
+    const withCode = { mentor_message: "Look:\n```python\ndef f(n):\n    return f(n - 1)\n```\nTrace it.", q: "{x}" };
+    expect(extractJson(JSON.stringify(withCode))).toEqual(withCode);
+    expect(extractJson("```json\n" + JSON.stringify(withCode, null, 2) + "\n```")).toEqual(withCode);
+    expect(extractJson("Here you go:\n" + JSON.stringify(withCode))).toEqual(withCode);
+    expect(extractJson("Here is the {requested} object:\n```json\n" + JSON.stringify(withCode) + "\n```\nDone {ok}.")).toEqual(withCode);
+    expect(extractJson("[" + JSON.stringify(withCode) + "]")).toEqual(withCode);
+    expect(extractJson('{"a":"brace } and \\" quote","b":{"c":1}}')).toEqual({ a: 'brace } and " quote', b: { c: 1 } });
   });
   it("produces a strict JSON schema (all required, no extra props)", async () => {
     const { toStrictJsonSchema } = await import("./ai/structured");

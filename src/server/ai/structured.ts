@@ -53,13 +53,42 @@ export function skeleton(node: Record<string, unknown>): unknown {
   }
 }
 
+/** End index (exclusive) of the balanced `{…}` starting at `start`, skipping braces inside JSON strings. */
+function objectEnd(text: string, start: number): number {
+  let depth = 0;
+  let inString = false;
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (ch === "\\") i++;
+      else if (ch === '"') inString = false;
+    } else if (ch === '"') inString = true;
+    else if (ch === "{") depth++;
+    else if (ch === "}" && --depth === 0) return i + 1;
+  }
+  return -1;
+}
+
+/**
+ * Pull the JSON object out of a model reply. Replies may be wrapped in prose, a ```json fence or
+ * an array, and may contain ``` code blocks or braces inside string values (common when teaching
+ * code), so each balanced `{…}` is tried left to right and the first that parses to an object wins.
+ */
 export function extractJson(text: string): unknown {
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const candidate = fenced ? fenced[1] : text;
-  const start = candidate.indexOf("{");
-  const end = candidate.lastIndexOf("}");
-  if (start === -1 || end <= start) throw new Error("no JSON object found");
-  return JSON.parse(candidate.slice(start, end + 1));
+  let firstError: unknown = new Error("no JSON object found");
+  let tried = false;
+  for (let start = text.indexOf("{"); start !== -1; start = text.indexOf("{", start + 1)) {
+    const end = objectEnd(text, start);
+    if (end === -1) continue;
+    try {
+      const value: unknown = JSON.parse(text.slice(start, end));
+      if (value && typeof value === "object" && !Array.isArray(value)) return value;
+    } catch (e) {
+      if (!tried) firstError = e;
+    }
+    tried = true;
+  }
+  throw firstError;
 }
 
 export interface StructuredOutcome<T> {

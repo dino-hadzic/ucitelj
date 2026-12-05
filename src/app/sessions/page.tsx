@@ -67,7 +67,7 @@ export default function SessionsPage() {
           <PixelButton variant="primary" onClick={doImport} disabled={importText.length < 10}>Restore</PixelButton>
         </PixelFrame>
       )}
-      {error && <Notice tone="error" code={error.code}>{error.message}</Notice>}
+      {error && <Notice tone="error" code={error.code} detail={error.detail}>{error.message}</Notice>}
       {sessions === null && <p className="font-dialogue opacity-60">Loading…</p>}
       {sessions?.length === 0 && <p className="font-dialogue opacity-70">No sessions yet. Begin with a question.</p>}
 
