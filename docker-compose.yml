@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: ucitelj-postgres
+    environment:
+      POSTGRES_USER: ucitelj
+      POSTGRES_PASSWORD: ucitelj_dev_password
+      POSTGRES_DB: ucitelj
+    ports:
+      - "5433:5432"
+    volumes:
+      - ucitelj-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ucitelj"]
+      interval: 5s
+      retries: 10
+volumes:
+  ucitelj-pgdata:

@@ -1,0 +1,56 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { randomBytes } from "node:crypto";
+
+beforeAll(() => {
+  process.env.APP_ENCRYPTION_KEY = randomBytes(32).toString("base64");
+  process.env.APP_ENCRYPTION_KEY_VERSION = "1";
+  process.env.DATABASE_URL ??= "postgresql://test";
+});
+
+describe("secret encryption", () => {
+  it("round-trips and binds ciphertext to its owner (AAD)", async () => {
+    const { seal, open, maskKey } = await import("./crypto/secrets");
+    const s = seal("sk-live-abcdef123456", "provider-connection:c1:u1");
+    expect(s.cipher).not.toContain("sk-live");
+    expect(open(s, "provider-connection:c1:u1")).toBe("sk-live-abcdef123456");
+    expect(() => open(s, "provider-connection:c1:u2")).toThrow();
+    expect(maskKey("sk-live-abcdef123456")).toBe("sk-…3456");
+  });
+});
+
+describe("log redaction", () => {
+  it("redacts secret-looking keys and values", async () => {
+    const { redact } = await import("./logger");
+    const out = redact({ apiKey: "x", nested: { authorization: "Bearer y" }, msg: "failed with sk-abcdefghijklmnop" }) as Record<string, unknown>;
+    expect(out.apiKey).toBe("[redacted]");
+    expect((out.nested as Record<string, unknown>).authorization).toBe("[redacted]");
+    expect(out.msg).toBe("failed with [redacted]");
+  });
+});
+
+describe("structured output helpers", () => {
+  it("extracts JSON from fenced or chatty output", async () => {
+    const { extractJson } = await import("./ai/structured");
+    expect(extractJson('Sure!\n```json\n{"a":1}\n```')).toEqual({ a: 1 });
+    expect(extractJson('prefix {"a":{"b":2}} suffix')).toEqual({ a: { b: 2 } });
+    expect(() => extractJson("no json here")).toThrow();
+  });
+  it("produces a strict JSON schema (all required, no extra props)", async () => {
+    const { toStrictJsonSchema } = await import("./ai/structured");
+    const { TurnProposal } = await import("@/domain/tutor/schemas");
+    const s = toStrictJsonSchema(TurnProposal) as { required: string[]; additionalProperties: boolean; properties: Record<string, unknown> };
+    expect(s.additionalProperties).toBe(false);
+    expect(s.required.sort()).toEqual(Object.keys(s.properties).sort());
+    expect(JSON.stringify(s)).not.toMatch(/minLength|maxLength|minimum|maximum/);
+  });
+});
+
+describe("SSRF guard", () => {
+  it("blocks private endpoints unless allowed", async () => {
+    const { assertSafeEndpoint } = await import("./ai/url-guard");
+    await expect(assertSafeEndpoint("http://127.0.0.1:11434/v1", false)).rejects.toThrow();
+    await expect(assertSafeEndpoint("https://10.0.0.5/v1", false)).rejects.toThrow();
+    await expect(assertSafeEndpoint("https://user:pw@example.com/v1", true)).rejects.toThrow();
+    await expect(assertSafeEndpoint("http://127.0.0.1:11434/v1", true)).resolves.toBeInstanceOf(URL);
+  });
+});
