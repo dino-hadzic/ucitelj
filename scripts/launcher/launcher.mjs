@@ -49,7 +49,17 @@ const OPEN_BROWSER = !flag("--no-browser") && process.env.UCITELJ_NO_BROWSER !==
 const logLines = [];
 const sseClients = new Set();
 fs.mkdirSync(STATE_DIR, { recursive: true });
-const logStream = fs.createWriteStream(LOG_FILE, { flags: "w" });
+let logStream = null; // opened once this process owns the launcher port, so a second start.sh/start.bat can't wipe it
+
+function openLogFile() {
+  try {
+    if (fs.existsSync(LOG_FILE)) fs.renameSync(LOG_FILE, LOG_FILE.replace(/\.log$/, ".prev.log"));
+  } catch {
+    /* keep going with a fresh file */
+  }
+  logStream = fs.createWriteStream(LOG_FILE, { flags: "w" });
+  for (const e of logLines) logStream.write(`[${new Date(e.t).toISOString()}] [${e.source}] ${e.text}\n`);
+}
 
 function log(line, source = "launcher") {
   for (const raw of String(line).replace(/\r/g, "").split("\n")) {
@@ -58,7 +68,7 @@ function log(line, source = "launcher") {
     const entry = { t: Date.now(), source, text };
     logLines.push(entry);
     if (logLines.length > 3000) logLines.shift();
-    logStream.write(`[${new Date(entry.t).toISOString()}] [${source}] ${text}\n`);
+    logStream?.write(`[${new Date(entry.t).toISOString()}] [${source}] ${text}\n`);
     if (source === "launcher") console.log(`  ${text}`);
     for (const res of sseClients) res.write(`data: ${JSON.stringify(entry)}\n\n`);
   }
@@ -833,8 +843,12 @@ const server = http.createServer(async (req, res) => {
       case "/api/stop":
         action("stop", async () => {
           await stopApp();
+          const leftRunning = config.dbMode === "docker" && !dockerStartedByUs;
           await stopDb();
-          stepState.db = { status: "pending", detail: "stopped" };
+          stepState.db = {
+            status: "pending",
+            detail: leftRunning ? "Docker container left running (it was already running before the launcher started)" : config.dbMode === "external" ? "external server (not managed by the launcher)" : "stopped",
+          };
         });
         return json(res, 202, { ok: true });
       case "/api/restart":
@@ -872,7 +886,8 @@ async function shutdown(code = 0) {
   await stopDb().catch(() => {});
   for (const c of sseClients) c.end();
   server.close();
-  logStream.end(() => process.exit(code));
+  if (logStream) logStream.end(() => process.exit(code));
+  else process.exit(code);
   setTimeout(() => process.exit(code), 3000).unref();
 }
 for (const sig of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"]) {
@@ -900,6 +915,7 @@ async function main() {
     process.exit(1);
   }
   server.listen(LAUNCHER_PORT, "127.0.0.1", () => {
+    openLogFile();
     console.log("");
     console.log("  UCITELJ launcher");
     console.log(`  Control panel: ${launcherUrl}`);
