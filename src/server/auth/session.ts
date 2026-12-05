@@ -19,7 +19,8 @@ export async function createAuthSession(userId: string, userAgent?: string | nul
   const jar = await cookies();
   jar.set(SESSION_COOKIE, token, {
     httpOnly: true,
-    secure: env().NODE_ENV === "production",
+    // Follow the public origin so plain-http local and LAN installs can still sign in.
+    secure: new URL(env().APP_ORIGIN).protocol === "https:",
     sameSite: "lax",
     path: "/",
     expires: expiresAt,

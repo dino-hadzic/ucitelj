@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Učitelj · launcher</title>
+<style>
+  :root { --bg:#0d0b14; --panel:#08070c; --text:#ece6d6; --accent:#d9a441; --dim:#5d566e; --ok:#7dffb0; --err:#ff8a8a; --px:4px; color-scheme:dark; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace; }
+  main { max-width:880px; margin:0 auto; padding:24px 16px 48px; display:grid; gap:16px; }
+  h1 { margin:0; font-size:1.4rem; letter-spacing:.2em; color:var(--accent); }
+  h2 { margin:0 0 10px; font-size:.85rem; letter-spacing:.18em; text-transform:uppercase; color:var(--accent); }
+  a { color:var(--accent); }
+  .frame { background:var(--panel); padding:18px; clip-path:polygon(0 var(--px),var(--px) var(--px),var(--px) 0,calc(100% - var(--px)) 0,calc(100% - var(--px)) var(--px),100% var(--px),100% calc(100% - var(--px)),calc(100% - var(--px)) calc(100% - var(--px)),calc(100% - var(--px)) 100%,var(--px) 100%,var(--px) calc(100% - var(--px)),0 calc(100% - var(--px)));
+    box-shadow: inset var(--px) 0 0 var(--b,var(--text)), inset calc(var(--px)*-1) 0 0 var(--b,var(--text)), inset 0 var(--px) 0 var(--b,var(--text)), inset 0 calc(var(--px)*-1) 0 var(--b,var(--text)); }
+  .frame.accent { --b:var(--accent); } .frame.dim { --b:var(--dim); }
+  header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:8px; }
+  .muted { color:#a59eb5; } .small { font-size:.85rem; }
+  button { font:inherit; color:var(--text); background:var(--panel); border:0; min-height:42px; padding:0 16px; cursor:pointer;
+    box-shadow: inset var(--px) 0 0 var(--b,var(--text)), inset calc(var(--px)*-1) 0 0 var(--b,var(--text)), inset 0 var(--px) 0 var(--b,var(--text)), inset 0 calc(var(--px)*-1) 0 var(--b,var(--text)); }
+  button:hover:not(:disabled) { color:var(--accent); --b:var(--accent); }
+  button:active:not(:disabled) { transform:translateY(2px); }
+  button.primary { background:var(--accent); color:var(--panel); --b:var(--accent); font-weight:700; }
+  button.primary:hover:not(:disabled) { color:var(--panel); filter:brightness(1.1); }
+  button.danger { --b:var(--err); }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  :focus-visible { outline:var(--px) solid var(--accent); outline-offset:2px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .big { font-size:1.15rem; }
+  ol.steps { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+  ol.steps li { display:grid; grid-template-columns:2.2em 15em 1fr; gap:8px; }
+  .ok { color:var(--ok); } .error { color:var(--err); } .running { color:var(--accent); } .pending, .skipped { color:var(--dim); }
+  .notice { padding:10px 14px; margin-top:12px; --b:var(--err); }
+  .notice.info { --b:var(--dim); }
+  label.choice { display:grid; grid-template-columns:1.6em 1fr; gap:6px; padding:10px; cursor:pointer; }
+  label.choice:hover { background:#14111d; }
+  label.choice input { margin-top:4px; accent-color:var(--accent); }
+  .choice b { color:var(--text); }
+  input[type=text], input[type=number], select { font:inherit; color:var(--text); background:#000; border:0; padding:8px 10px; width:100%;
+    box-shadow: inset 2px 0 0 var(--dim), inset -2px 0 0 var(--dim), inset 0 2px 0 var(--dim), inset 0 -2px 0 var(--dim); }
+  input:focus { outline:2px solid var(--accent); }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
+  .field span { display:block; font-size:.8rem; letter-spacing:.12em; text-transform:uppercase; color:#a59eb5; margin-bottom:4px; }
+  pre#log { margin:0; max-height:360px; overflow:auto; white-space:pre-wrap; word-break:break-word; font-size:.8rem; line-height:1.35; background:#000; padding:10px; }
+  .src { color:var(--dim); } .src-launcher { color:var(--accent); }
+  ol.next { margin:0; padding-left:1.4em; display:grid; gap:6px; }
+  .hidden { display:none !important; }
+  @media (max-width:560px) { ol.steps li { grid-template-columns:2em 1fr; } ol.steps li .d { grid-column:2; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>♦ UČITELJ · LAUNCHER</h1>
+    <span class="muted small" id="sys"></span>
+  </header>
+
+  <section class="frame accent" aria-live="polite">
+    <p class="big" id="headline" style="margin:0 0 12px">Connecting to the launcher…</p>
+    <div class="row">
+      <button class="primary" id="btnStart">Install &amp; start</button>
+      <button id="btnOpen" class="hidden">Open Učitelj ↗</button>
+      <button id="btnRestart" class="hidden">Restart</button>
+      <button id="btnStop" class="hidden">Stop</button>
+    </div>
+    <div id="err" class="frame notice hidden" role="alert"></div>
+  </section>
+
+  <section class="frame">
+    <h2>Progress</h2>
+    <ol class="steps" id="steps"></ol>
+  </section>
+
+  <section class="frame" id="setup">
+    <h2>Setup</h2>
+    <p class="muted small" style="margin-top:0" id="setupIntro">Choose where Učitelj keeps its data. You can change this later.</p>
+    <form id="cfg">
+      <fieldset style="border:0;padding:0;margin:0 0 12px">
+        <legend class="field"><span>Database</span></legend>
+        <label class="choice"><input type="radio" name="dbMode" value="embedded">
+          <span><b>Portable PostgreSQL (recommended)</b><br><span class="muted small">Downloaded once into this folder (.ucitelj). Nothing to install, no Docker, no admin rights. Starts and stops with the launcher.</span></span></label>
+        <label class="choice"><input type="radio" name="dbMode" value="docker">
+          <span><b>Docker</b> <span id="dockerState" class="small"></span><br><span class="muted small">Uses docker-compose.yml (Postgres 16 on localhost:5433). Needs Docker Desktop (Windows) or Docker Engine (Linux) running.</span></span></label>
+        <label class="choice"><input type="radio" name="dbMode" value="external">
+          <span><b>Existing PostgreSQL server</b><br><span class="muted small">Any PostgreSQL 14+ you already run, local or hosted.</span></span></label>
+        <div class="field hidden" id="extWrap" style="margin:4px 0 0 2.2em">
+          <span>Connection URL</span>
+          <input type="text" name="externalUrl" placeholder="postgresql://user:password@localhost:5432/ucitelj?schema=public" autocomplete="off" spellcheck="false">
+        </div>
+      </fieldset>
+      <details>
+        <summary class="muted" style="cursor:pointer">Advanced options</summary>
+        <div class="grid2" style="margin-top:12px">
+          <label class="field"><span>App port</span><input type="number" name="appPort" min="1024" max="65535"></label>
+          <label class="field"><span>Mode</span>
+            <select name="mode"><option value="production">Production (fast, recommended)</option><option value="development">Development (hot reload, allows the mock provider)</option></select></label>
+        </div>
+        <label class="choice"><input type="checkbox" name="lan"><span>Allow other devices on my network (phone, tablet) to open the app<br><span class="muted small">Your firewall may ask for permission. Anyone on the network can reach the login page.</span></span></label>
+        <label class="choice"><input type="checkbox" name="autoStart"><span>Start the app automatically when the launcher opens</span></label>
+      </details>
+      <div class="row" style="margin-top:12px">
+        <button type="submit" id="btnSave">Save</button>
+        <span class="small muted" id="saved"></span>
+      </div>
+    </form>
+  </section>
+
+  <section class="frame dim" id="nextSteps">
+    <h2>First steps in the app</h2>
+    <ol class="next">
+      <li><a data-app="/register" href="#">Create an account</a> (it stays on this computer).</li>
+      <li>Open <a data-app="/settings?tab=ai" href="#">Settings → AI configuration</a> → <b>Add AI provider</b>, paste an API key (OpenAI, Anthropic, Gemini, OpenRouter, …) or pick a local server, then press <b>List models</b> and <b>Test</b>.
+        <span id="localAI" class="ok"></span></li>
+      <li>Go back to the dialogue and type <i>“Teach me …”</i>.</li>
+    </ol>
+    <p class="small muted" style="margin-bottom:0">Back up the <code>.env</code> file: its <code>APP_ENCRYPTION_KEY</code> protects the stored API keys. Data lives in <code id="dataWhere">the database</code>.</p>
+  </section>
+
+  <section class="frame dim">
+    <h2>Tools</h2>
+    <div class="row">
+      <button id="btnShortcut">Create desktop shortcut</button>
+      <button id="btnUpdate" title="git pull, reinstall if needed, rebuild and restart">Update from git</button>
+      <button id="btnRebuild" title="Force a fresh next build">Rebuild</button>
+      <button id="btnReinstall" title="Run npm ci again">Reinstall packages</button>
+      <button id="btnQuit" class="danger">Quit (stop everything)</button>
+    </div>
+    <p class="small muted" id="toolMsg" style="margin-bottom:0"></p>
+  </section>
+
+  <section class="frame dim">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <h2 style="margin:0">Log</h2>
+      <label class="small muted"><input type="checkbox" id="onlyLauncher"> launcher messages only</label>
+    </div>
+    <pre id="log" tabindex="0" aria-label="Log output"></pre>
+    <p class="small muted" style="margin-bottom:0">Full log: <code>.ucitelj/launcher.log</code></p>
+  </section>
+</main>
+<script>
+const TOKEN = "__TOKEN__";
+const $ = (id) => document.getElementById(id);
+const ICON = { ok: "✓", error: "✗", running: "…", pending: "·", skipped: "–" };
+let st = null, formLoaded = false, formDirty = false, quitting = false;
+
+async function post(path, body = {}) {
+  const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json", "x-launcher-token": TOKEN }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+  return j;
+}
+
+function render() {
+  if (!st) return;
+  const running = !!st.appUrl, busy = !!st.busy;
+  $("sys").textContent = `${st.platform} · Node ${st.node} · ${st.root}`;
+  $("headline").innerHTML = busy ? `Working: ${st.busy}… <span class="muted small">(see the progress below)</span>`
+    : running ? `Učitelj is running at <a href="${st.appUrl}" target="_blank" rel="noopener">${st.appUrl}</a>`
+    : st.firstRun ? "Welcome! Pick a database below (the default is fine), then press <b>Install &amp; start</b>."
+    : "Učitelj is stopped.";
+  $("btnStart").textContent = st.firstRun ? "Install & start" : "Start";
+  $("btnStart").classList.toggle("hidden", running);
+  $("btnStart").disabled = busy;
+  for (const id of ["btnOpen", "btnRestart", "btnStop"]) $(id).classList.toggle("hidden", !running && !(id === "btnStop" && busy));
+  for (const id of ["btnRestart", "btnStop", "btnUpdate", "btnRebuild", "btnReinstall", "btnSave"]) $(id).disabled = busy;
+  $("err").classList.toggle("hidden", !st.lastError);
+  $("err").textContent = st.lastError ? `Problem: ${st.lastError}` : "";
+  $("steps").innerHTML = st.steps.map((s) => `<li><span class="${s.status}">${ICON[s.status] || "·"}</span><span>${s.label}</span><span class="d small ${s.status === "error" ? "error" : "muted"}">${esc(s.detail)}</span></li>`).join("");
+  $("dockerState").textContent = st.docker.running ? "· detected, running" : st.docker.available ? "· installed but not running" : "· not found";
+  $("dockerState").className = "small " + (st.docker.running ? "ok" : "muted");
+  $("localAI").textContent = st.localAI.length ? `Detected on this computer: ${st.localAI.join(", ")} — choose “${st.localAI[0]} (local)”, no key needed.` : "";
+  $("dataWhere").textContent = { embedded: ".ucitelj/pgdata", docker: "the Docker volume ucitelj-pgdata", external: "your PostgreSQL server" }[st.config.dbMode];
+  document.querySelectorAll("[data-app]").forEach((a) => { a.href = (st.appUrl || "#") + (st.appUrl ? a.dataset.app : ""); a.target = "_blank"; });
+  if (!formLoaded || !formDirty) loadForm();
+}
+
+function loadForm() {
+  const f = $("cfg"), c = st.config;
+  f.dbMode.value = c.dbMode; f.externalUrl.value = c.externalUrl; f.appPort.value = c.appPort;
+  f.mode.value = c.mode; f.lan.checked = c.lan; f.autoStart.checked = c.autoStart;
+  $("extWrap").classList.toggle("hidden", c.dbMode !== "external");
+  formLoaded = true;
+}
+
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+async function poll() {
+  try {
+    st = await (await fetch("/api/status", { cache: "no-store" })).json();
+    render();
+  } catch {
+    if (!quitting) $("headline").textContent = "The launcher is not running. Start it again with start.bat / start.sh.";
+    for (const b of document.querySelectorAll("button")) b.disabled = true;
+  }
+}
+
+async function saveForm() {
+  const f = $("cfg");
+  await post("/api/config", { dbMode: f.dbMode.value, externalUrl: f.externalUrl.value, appPort: Number(f.appPort.value), mode: f.mode.value, lan: f.lan.checked, autoStart: f.autoStart.checked });
+  formDirty = false;
+}
+
+$("cfg").addEventListener("input", (e) => { formDirty = true; $("saved").textContent = "unsaved changes"; $("extWrap").classList.toggle("hidden", $("cfg").dbMode.value !== "external"); });
+$("cfg").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await saveForm();
+    $("saved").textContent = st.appUrl ? "Saved. Press Restart to apply." : "Saved.";
+  } catch (err) { $("saved").textContent = err.message; }
+  poll();
+});
+const act = (id, fn) => $(id).addEventListener("click", async () => { try { await fn(); } catch (e) { $("toolMsg").textContent = e.message; } poll(); });
+act("btnStart", async () => { if (formDirty || st.firstRun) await saveForm(); $("saved").textContent = ""; await post("/api/start"); });
+act("btnStop", () => post("/api/stop"));
+act("btnRestart", async () => { if (formDirty) await saveForm(); $("saved").textContent = ""; await post("/api/restart"); });
+act("btnOpen", () => window.open(st.appUrl, "_blank", "noopener"));
+act("btnRebuild", () => post("/api/start", { rebuild: true }));
+act("btnReinstall", () => post("/api/start", { reinstall: true }));
+act("btnUpdate", () => post("/api/update"));
+act("btnShortcut", async () => { const r = await post("/api/shortcut"); $("toolMsg").textContent = `Shortcut created: ${r.path}`; });
+act("btnQuit", async () => {
+  if (!confirm("Stop Učitelj and the database, and close the launcher?")) return;
+  quitting = true;
+  await post("/api/quit");
+  $("headline").textContent = "Stopped. You can close this tab. Run start.bat / start.sh to start again.";
+});
+
+const logEl = $("log"), lines = [];
+function drawLog() {
+  const only = $("onlyLauncher").checked;
+  const atBottom = logEl.scrollTop + logEl.clientHeight >= logEl.scrollHeight - 20;
+  logEl.innerHTML = lines.filter((l) => !only || l.source === "launcher").slice(-600).map((l) => `<span class="src src-${l.source}">[${l.source}]</span> ${esc(l.text)}`).join("\n");
+  if (atBottom) logEl.scrollTop = logEl.scrollHeight;
+}
+$("onlyLauncher").addEventListener("change", drawLog);
+let pending = false;
+new EventSource("/api/logs").onmessage = (ev) => {
+  lines.push(JSON.parse(ev.data));
+  if (lines.length > 2000) lines.splice(0, lines.length - 2000);
+  if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; drawLog(); }); }
+};
+poll();
+setInterval(poll, 1500);
+</script>
+</body>
+</html>
