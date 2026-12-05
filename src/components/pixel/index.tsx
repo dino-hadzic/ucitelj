@@ -84,7 +84,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs:
 }
 
 /** Status line. Error notices get an (i) button that opens a card explaining the error `code` and how to fix it. */
-export function Notice({ tone = "info", code, children }: { tone?: "info" | "error" | "ok"; code?: string | null; children: React.ReactNode }) {
+export function Notice({ tone = "info", code, detail, children }: { tone?: "info" | "error" | "ok"; code?: string | null; detail?: string | null; children: React.ReactNode }) {
   const color = tone === "error" ? "#ff8a8a" : tone === "ok" ? "#7dffb0" : "var(--c-accent)";
   const [open, setOpen] = useState(false);
   const helpId = useId();
@@ -107,6 +107,12 @@ export function Notice({ tone = "info", code, children }: { tone?: "info" | "err
             <>
               <p className="px-label">What to do</p>
               <ul className="space-y-1">{help.fix.map((f) => <li key={f}>▸ {f}</li>)}</ul>
+            </>
+          )}
+          {detail && (
+            <>
+              <p className="px-label">Details</p>
+              <p className="break-words text-sm opacity-80">{detail}</p>
             </>
           )}
           {code && <p className="text-sm opacity-50">Error code: {code}</p>}

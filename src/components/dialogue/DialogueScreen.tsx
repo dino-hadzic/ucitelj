@@ -37,7 +37,7 @@ export function DialogueScreen({ initial }: { initial: SessionView }) {
   const [messages, setMessages] = useState<MessageDTO[]>(initial.messages);
   const [text, setText] = useState("");
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<{ message: string; code: string; retryText: string | null } | null>(null);
+  const [error, setError] = useState<{ message: string; code: string; detail?: string; retryText: string | null } | null>(null);
   const [animId, setAnimId] = useState<string | null>(null);
   const [showProgress, setShowProgress] = useState(false);
   const [typing, setTyping] = useState(false);
@@ -87,7 +87,7 @@ export function DialogueScreen({ initial }: { initial: SessionView }) {
         setMessages((m) => m.filter((x) => !x.id.startsWith("local-")));
         if (value) setText(value); // keep the learner's words for retry
         if (err.code === "conflict") await refreshView().then(() => {}).catch(() => {});
-        setError({ message: err.message, code: err.code, retryText: value });
+        setError({ message: err.message, code: err.code, detail: typeof err.extra.reason === "string" ? err.extra.reason : undefined, retryText: value });
       } finally {
         setPending(false);
         setTimeout(() => input.current?.focus(), 0);
@@ -195,7 +195,7 @@ export function DialogueScreen({ initial }: { initial: SessionView }) {
 
           {error && (
             <div className="flex flex-wrap items-center gap-2">
-              <Notice tone="error" code={error.code}>{error.message}</Notice>
+              <Notice tone="error" code={error.code} detail={error.detail}>{error.message}</Notice>
               {noProvider ? (
                 <Link href="/settings?tab=ai" className="px-btn primary">Configure AI</Link>
               ) : (

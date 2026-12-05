@@ -45,7 +45,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         <Field label="Password" hint={mode === "register" ? "At least 10 characters." : undefined}>
           {(id) => <input id={id} className="px-input" type="password" required minLength={mode === "register" ? 10 : 1} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === "register" ? "new-password" : "current-password"} />}
         </Field>
-        {error && <Notice tone="error" code={error.code}>{error.message}</Notice>}
+        {error && <Notice tone="error" code={error.code} detail={error.detail}>{error.message}</Notice>}
         <PixelButton type="submit" variant="primary" disabled={busy}>{busy ? "…" : mode === "login" ? "Enter" : "Create account"}</PixelButton>
       </PixelFrame>
       <p className="text-center text-sm opacity-70">

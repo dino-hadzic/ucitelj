@@ -53,13 +53,29 @@ export function skeleton(node: Record<string, unknown>): unknown {
   }
 }
 
+/**
+ * Pull the JSON object out of a model reply. Replies may be wrapped in a ```json fence or prose,
+ * and may themselves contain ``` code blocks inside string values (common when teaching code),
+ * so each candidate is tried in turn and the first that parses wins.
+ */
 export function extractJson(text: string): unknown {
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const candidate = fenced ? fenced[1] : text;
-  const start = candidate.indexOf("{");
-  const end = candidate.lastIndexOf("}");
-  if (start === -1 || end <= start) throw new Error("no JSON object found");
-  return JSON.parse(candidate.slice(start, end + 1));
+  const slice = (s: string) => {
+    const start = s.indexOf("{");
+    const end = s.lastIndexOf("}");
+    return start === -1 || end <= start ? null : s.slice(start, end + 1);
+  };
+  const outerFence = text.trim().match(/^```(?:json)?\s*([\s\S]*)```$/i)?.[1];
+  const candidates = [text.trim(), outerFence, slice(text), outerFence && slice(outerFence)].filter((c): c is string => !!c);
+  if (!candidates.some((c) => c.startsWith("{"))) throw new Error("no JSON object found");
+  let firstError: unknown;
+  for (const c of candidates) {
+    try {
+      return JSON.parse(c);
+    } catch (e) {
+      firstError ??= e;
+    }
+  }
+  throw firstError;
 }
 
 export interface StructuredOutcome<T> {

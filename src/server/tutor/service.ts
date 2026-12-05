@@ -131,7 +131,9 @@ function aiToHttp(e: unknown): never {
   if (e instanceof AIError) {
     log.warn("tutor.ai_error", { kind: e.kind, status: e.status, detail: e.detail });
     const status = e.kind === "rate_limit" || e.kind === "quota" ? 429 : e.kind === "auth" || e.kind === "config" ? 400 : 502;
-    throw fail(status, `ai_${e.kind}`, e.message, { retryable: e.retryable });
+    // For unusable replies, the rule the model broke is engine text (no provider data) and helps choose a model.
+    const reason = e.kind === "invalid_output" && e.detail ? { reason: e.detail.slice(0, 300) } : {};
+    throw fail(status, `ai_${e.kind}`, e.message, { retryable: e.retryable, ...reason });
   }
   throw e;
 }
@@ -429,7 +431,7 @@ async function learningTurn(userId: string, loaded: Loaded, prefs: Awaited<Retur
   const ctx = { now, answer: text ?? "" };
   const out = await runTurnProposal(loaded, d, p, model, prefs.personality, text, history, (v) => applyTurn(loaded.snap, d, structuredClone(v), ctx).violations);
   const r: TurnResult = applyTurn(loaded.snap, d, out.value, ctx);
-  if (r.violations.length) throw fail(502, "ai_invalid_output", "The model's reply broke a tutoring rule. Nothing was changed — please try again.");
+  if (r.violations.length) throw fail(502, "ai_invalid_output", "The model's reply broke a tutoring rule. Nothing was changed — please try again.", { reason: r.violations.join("; ").slice(0, 300) });
   if (r.rejectedChange) log.info("tutor.mastery_rejected", { sessionId: loaded.row.id, reason: r.rejectedChange });
 
   const pv = out.value;

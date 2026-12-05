@@ -170,7 +170,7 @@ function Account() {
       <PixelFrame variant="dim" className="space-y-3">
         <p className="px-label" style={{ color: "#ff8a8a" }}>Danger zone</p>
         <Field label="Confirm with your password">{(id) => <input id={id} type="password" className="px-input" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />}</Field>
-        {error && <Notice tone="error" code={error.code}>{error.message}</Notice>}
+        {error && <Notice tone="error" code={error.code} detail={error.detail}>{error.message}</Notice>}
         <PixelButton variant="danger" disabled={!password} onClick={deleteAccount}>Delete account</PixelButton>
       </PixelFrame>
     </div>

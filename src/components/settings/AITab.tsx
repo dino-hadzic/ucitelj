@@ -31,7 +31,7 @@ export function AITab() {
       <p className="font-dialogue opacity-80">
         Connect any model you like. Keys are encrypted on the server and never shown again — only a masked hint. Switching models never resets your progress.
       </p>
-      {error && <Notice tone="error" code={error.code}>{error.message}</Notice>}
+      {error && <Notice tone="error" code={error.code} detail={error.detail}>{error.message}</Notice>}
       {connections.length === 0 && !adding && <Notice>No AI connected yet. Add one to start learning.</Notice>}
       <ul className="space-y-3">
         {connections.map((c) => (
@@ -236,7 +236,7 @@ function AddConnection({ providers, onDone, onCancel }: { providers: ProviderDef
           </>
         )}
       </Field>
-      {error && <Notice tone="error" code={error.code}>{error.message}</Notice>}
+      {error && <Notice tone="error" code={error.code} detail={error.detail}>{error.message}</Notice>}
       <div className="flex gap-2">
         <PixelButton type="submit" variant="primary" disabled={busy}>Save</PixelButton>
         <PixelButton variant="ghost" onClick={onCancel}>Cancel</PixelButton>
