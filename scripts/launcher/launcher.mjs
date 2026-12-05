@@ -533,6 +533,17 @@ async function migrate() {
           : "Applying database migrations failed — see the log.",
     );
   }
+  // npm ci only runs when the lockfile changes, so regenerate the Prisma client when an update changed the schema.
+  const schemaHash = hashFiles(["prisma/schema.prisma"]);
+  if (stamps().prismaClient !== schemaHash) {
+    setStep("migrate", "running", "updating the database client…");
+    const g = await run("prisma", c, [...a, "generate"], { env });
+    if (g.code !== 0) {
+      setStep("migrate", "error", "prisma generate failed");
+      throw new Error("Generating the database client failed — see the log.");
+    }
+    setStamp("prismaClient", schemaHash);
+  }
   setStep("migrate", "ok", "schema up to date");
 }
 
