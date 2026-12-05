@@ -166,7 +166,7 @@ const HELP = [
   [/app_encryption_key/i, "The encryption key in .env is not a valid 32-byte base64 key.", "Fix the APP_ENCRYPTION_KEY line, or delete it to generate a new one. Saved AI keys then have to be entered again."],
   [/enable_mock_provider/i, "The development-only mock AI is enabled while running in production mode.", "Switch Mode to Development in Settings, or set ENABLE_MOCK_PROVIDER=false in .env."],
   [/stopped while starting|did not answer within/i, "The Učitelj server crashed or hung during startup.", "Open the Live log and look at the last [app] lines for the reason. Rebuild often fixes a broken build."],
-  [/not a git checkout/i, "Update uses git, but this folder was downloaded as a ZIP.", "Download the new ZIP and copy your .env and .ucitelj folder into it."],
+  [/not a git checkout/i, "Update uses git, but this folder was downloaded as a ZIP.", "Download the new ZIP, press Quit here so the database is stopped, then copy your .env and .ucitelj folder into the new folder."],
   [/git pull failed/i, "Downloading the update failed, usually because of local file changes or no network.", "Check the Live log. If you edited files, undo or commit those changes first."],
   [/shortcut/i, "The desktop shortcut couldn't be created.", "Check that your Desktop folder exists and is writable, or start Učitelj with the start script."],
   [/busy/i, "Another action (start, stop, update…) is still running.", "Wait until it finishes, then try again."],
