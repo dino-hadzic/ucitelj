@@ -203,7 +203,7 @@ function AddConnection({ providers, onDone, onCancel }: { providers: ProviderDef
       {def?.verified === "untested" && <p className="text-sm opacity-60">This integration follows the provider&apos;s documented API but hasn&apos;t been verified end-to-end yet. Use “Test” after saving.</p>}
       <Field label="Label (optional)">{(id) => <input id={id} className="px-input" value={label} onChange={(e) => setLabel(e.target.value)} placeholder={def?.name} maxLength={60} />}</Field>
       {(def?.keyRequired || def?.group === "gateway" || def?.id === "custom-openai") && (
-        <Field label={def?.keyRequired ? "API key" : "API key (optional)"} hint="Sent once over HTTPS, encrypted at rest, never shown again.">
+        <Field label={def?.keyRequired ? "API key" : "API key (optional)"} hint="Sent once to this server, encrypted at rest, never shown again. Use HTTPS when the app is reachable from other devices.">
           {(id) => <input id={id} className="px-input" type="password" autoComplete="off" required={def?.keyRequired} value={apiKey} onChange={(e) => setApiKey(e.target.value)} />}
         </Field>
       )}

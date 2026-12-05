@@ -9,7 +9,7 @@ export default function Privacy() {
       <p>This page explains, plainly, what the application stores and where your words go.</p>
       <h2 className="px-label pt-2">Your API keys</h2>
       <ul className="list-disc space-y-1 pl-6">
-        <li>Keys you enter are sent once over HTTPS to this server and encrypted at rest (AES-256-GCM, bound to your account).</li>
+        <li>Keys you enter are sent once to this server (over HTTPS when it is served over HTTPS) and encrypted at rest (AES-256-GCM, bound to your account).</li>
         <li>They are never sent back to your browser, never stored in browser storage, and never written to logs. You only ever see a masked hint.</li>
         <li>All AI requests are made from the server. Deleting a connection permanently deletes its encrypted key.</li>
       </ul>
