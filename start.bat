@@ -11,7 +11,7 @@ call :node_ok
 if not errorlevel 1 goto run
 
 echo.
-echo   Node.js 20.10 or newer was not found.
+echo   Node.js 20.10 or newer (with npm) was not found.
 choice /c YN /m "  Download a private copy of Node.js (about 30 MB) into this folder"
 if errorlevel 2 goto manual
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\launcher\install-node.ps1"
@@ -27,6 +27,7 @@ exit /b 0
 
 :node_ok
 where node >nul 2>nul || exit /b 1
+where npm >nul 2>nul || exit /b 1
 node -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(a>20||(a===20&&b>=10)?0:1)" >nul 2>nul
 exit /b %errorlevel%
 

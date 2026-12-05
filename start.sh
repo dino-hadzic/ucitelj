@@ -8,7 +8,7 @@ NODE_VERSION="22.21.1"
 PORTABLE="$PWD/.ucitelj/node"
 
 node_ok() {
-  command -v node >/dev/null 2>&1 &&
+  command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1 &&
     node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>20||(a===20&&b>=10)?0:1)' 2>/dev/null
 }
 
@@ -16,7 +16,9 @@ node_ok() {
 
 if ! node_ok; then
   echo
-  if command -v node >/dev/null 2>&1; then
+  if command -v node >/dev/null 2>&1 && ! command -v npm >/dev/null 2>&1; then
+    echo "  Node.js is installed but npm is missing."
+  elif command -v node >/dev/null 2>&1; then
     echo "  Node.js $(node -v) is too old; Učitelj needs 20.10 or newer."
   else
     echo "  Node.js was not found."
