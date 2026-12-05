@@ -30,6 +30,7 @@ const PG_RUNTIME = path.join(STATE_DIR, "pg-runtime");
 const PG_DATA = path.join(STATE_DIR, "pgdata");
 const PG_PACKAGE = "embedded-postgres@16.16.0-beta.19";
 const IS_WIN = process.platform === "win32";
+const PG_URL_RE = /^postgres(ql)?:\/\/\S+$/;
 const DOCKER_URL = "postgresql://ucitelj:ucitelj_dev_password@localhost:5433/ucitelj?schema=public";
 
 // ------------------------------------------------------------------ arguments
@@ -292,6 +293,8 @@ const setStep = (id, status, detail = "") => {
 let busy = null; // name of the running action
 let appChild = null;
 let appUrl = null;
+let appSig = null; // settings the running app was started with
+const settingsSig = () => JSON.stringify([config.dbMode, config.externalUrl, config.pgPort, config.appPort, config.mode, config.lan]);
 let embeddedPg = null;
 let lastError = null;
 
@@ -448,7 +451,11 @@ async function startDocker() {
   if (!compose) throw new Error("Docker is not installed (or `docker compose` is missing). Install Docker Desktop / Docker Engine, or choose the portable PostgreSQL option.");
   if (!dockerInfo().running) throw new Error("Docker is installed but not running. Start Docker Desktop (Windows) or `sudo systemctl start docker` (Linux), then press Start again.");
   setStep("db", "running", "starting the ucitelj-postgres container…");
-  const r = await run("docker", compose[0], [...compose[1], "up", "-d", "db"]);
+  let r = await run("docker", compose[0], [...compose[1], "up", "-d", "db"]);
+  if (r.code !== 0 && /container name .*ucitelj-postgres.* already in use/i.test(r.out)) {
+    log("A ucitelj-postgres container already exists (probably from another copy of Učitelj); reusing it.");
+    r = await run("docker", "docker", ["start", "ucitelj-postgres"]);
+  }
   if (r.code !== 0) {
     throw new Error(
       /permission denied/i.test(r.out)
@@ -471,7 +478,17 @@ async function startDocker() {
 
 async function configureExternal() {
   const url = config.externalUrl.trim();
-  if (!/^postgres(ql)?:\/\//.test(url)) throw new Error("Enter a PostgreSQL URL like postgresql://user:password@host:5432/ucitelj");
+  if (!PG_URL_RE.test(url)) throw new Error("Enter a PostgreSQL URL like postgresql://user:password@host:5432/ucitelj");
+  let host, port;
+  try {
+    const u = new URL(url);
+    host = u.hostname.replace(/^\[|\]$/g, "") || "localhost";
+    port = Number(u.port || 5432);
+  } catch {
+    throw new Error("The database URL is not valid. Special characters in the password must be URL-encoded (e.g. @ as %40).");
+  }
+  setStep("db", "running", `checking ${host}:${port}…`);
+  if (!(await portOpen(port, host, 3000))) throw new Error(`Can't reach a database server at ${host}:${port}. Check that PostgreSQL is running and the host/port are right.`);
   if (readEnv().DATABASE_URL !== url) setEnv({ DATABASE_URL: url });
   setStep("db", "ok", "using the PostgreSQL server from your URL");
 }
@@ -529,6 +546,7 @@ async function startApp() {
     log(`Port ${config.appPort} is in use by another program; using ${port} this time.`);
   }
   const origin = `http://localhost:${port}`;
+  appSig = settingsSig();
   if (readEnv().APP_ORIGIN !== origin) setEnv({ APP_ORIGIN: origin });
   setStep("app", "running", "starting…");
   const [c, a] = NEXT();
@@ -600,6 +618,7 @@ async function action(name, fn) {
     lastError = e.message;
     log(`ERROR: ${e.message}`);
     for (const s of steps) if (stepState[s.id].status === "running") setStep(s.id, "error", stepState[s.id].detail);
+    if (appChild && appChild.exitCode === null) setStep("app", "ok", `still running at ${appUrl} (with the previous settings)`);
   } finally {
     busy = null;
   }
@@ -608,6 +627,7 @@ async function action(name, fn) {
 async function startAll({ forceDeps = false, forceBuild = false, open = true } = {}) {
   for (const s of steps) if (stepState[s.id].status !== "ok" || s.id === "app") stepState[s.id] = { status: "pending", detail: stepState[s.id].detail };
   checkNode();
+  if (appChild && appChild.exitCode === null && appSig !== settingsSig()) await stopApp();
   if (forceDeps || stamps().deps !== lockHash()) await stopApp();
   await ensureDeps(forceDeps);
   ensureEnv();
@@ -764,6 +784,8 @@ const server = http.createServer(async (req, res) => {
         const next = { ...config };
         if (["embedded", "docker", "external"].includes(body.dbMode)) next.dbMode = body.dbMode;
         if (typeof body.externalUrl === "string") next.externalUrl = body.externalUrl.trim();
+        if (next.dbMode === "external" && next.externalUrl && !PG_URL_RE.test(next.externalUrl))
+          return json(res, 400, { error: "Enter a PostgreSQL URL like postgresql://user:password@host:5432/ucitelj" });
         if (body.appPort !== undefined) {
           const p = Number(body.appPort);
           if (!Number.isInteger(p) || p < 1024 || p > 65535) return json(res, 400, { error: "Port must be between 1024 and 65535." });
