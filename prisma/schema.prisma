@@ -63,23 +63,24 @@ model UserPreferences {
 // ---------------------------------------------------------------- AI providers
 
 model ProviderConnection {
-  id           String    @id @default(cuid())
-  userId       String
-  providerId   String // catalog id, e.g. "openai", "anthropic", "ollama", "custom-openai"
-  label        String
-  baseUrl      String? // override / custom endpoint
-  keyCipher    String? // AES-256-GCM ciphertext (base64), null for keyless local servers
-  keyIv        String?
-  keyTag       String?
-  keyVersion   Int?
-  keyHint      String? // masked, e.g. "sk-…a1b2" — safe to show
-  defaultModel String?
-  extraHeaders Json? // non-secret headers (e.g. OpenRouter attribution)
-  status       String    @default("untested") // untested | ok | error
-  lastError    String?
-  lastTestedAt DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id            String    @id @default(cuid())
+  userId        String
+  providerId    String // catalog id, e.g. "openai", "anthropic", "ollama", "custom-openai"
+  label         String
+  baseUrl       String? // override / custom endpoint
+  keyCipher     String? // AES-256-GCM ciphertext (base64), null for keyless local servers
+  keyIv         String?
+  keyTag        String?
+  keyVersion    Int?
+  keyHint       String? // masked, e.g. "sk-…a1b2" — safe to show
+  defaultModel  String?
+  extraHeaders  Json? // non-secret headers (e.g. OpenRouter attribution)
+  status        String    @default("untested") // untested | ok | error
+  lastError     String?
+  lastErrorCode String?
+  lastTestedAt  DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   user     User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   sessions LearningSession[]
@@ -90,60 +91,60 @@ model ProviderConnection {
 // ---------------------------------------------------------------- learning
 
 model LearningSession {
-  id                String    @id @default(cuid())
-  userId            String
-  title             String
-  topic             String? // set once a tutoring topic is established
-  objective         String?
-  state             String    @default("idle")
-  stateBeforePause  String?
-  target            Int       @default(4)
-  difficulty        Int       @default(3) // 1..5, adjusted by harder/easier
-  connectionId      String?
-  model             String?
-  activeBranch      String? // id of the root skill being worked on (two-level topics)
-  focusSkillKey     String?
-  turnCount         Int       @default(0) // mentor turns
-  diagnosticAsked   Int       @default(0)
-  diagnosticDone    Boolean   @default(false)
-  finalPlan         Json? // { items: [{ skillIds, done, outcome }] }
-  engineNotes       Json? // small engine scratch: revisit queue, pending flags
-  coveredConcepts   String[]  @default([])
-  completedAt       DateTime?
-  lastActivityAt    DateTime  @default(now())
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
-  version           Int       @default(0) // optimistic concurrency / duplicate submission guard
+  id               String    @id @default(cuid())
+  userId           String
+  title            String
+  topic            String? // set once a tutoring topic is established
+  objective        String?
+  state            String    @default("idle")
+  stateBeforePause String?
+  target           Int       @default(4)
+  difficulty       Int       @default(3) // 1..5, adjusted by harder/easier
+  connectionId     String?
+  model            String?
+  activeBranch     String? // id of the root skill being worked on (two-level topics)
+  focusSkillKey    String?
+  turnCount        Int       @default(0) // mentor turns
+  diagnosticAsked  Int       @default(0)
+  diagnosticDone   Boolean   @default(false)
+  finalPlan        Json? // { items: [{ skillIds, done, outcome }] }
+  engineNotes      Json? // small engine scratch: revisit queue, pending flags
+  coveredConcepts  String[]  @default([])
+  completedAt      DateTime?
+  lastActivityAt   DateTime  @default(now())
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  version          Int       @default(0) // optimistic concurrency / duplicate submission guard
 
-  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  connection  ProviderConnection? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
-  skills      Skill[]
-  questions   Question[]
-  assessments Assessment[]
-  events      MasteryEvent[]
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  connection     ProviderConnection? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
+  skills         Skill[]
+  questions      Question[]
+  assessments    Assessment[]
+  events         MasteryEvent[]
   misconceptions Misconception[]
-  messages    Message[]
+  messages       Message[]
 
   @@index([userId, lastActivityAt])
 }
 
 model Skill {
-  id              String    @id @default(cuid())
-  sessionId       String
-  parentId        String?
-  key             String // short stable id used in prompts, e.g. "s3"
-  name            String
-  description     String?
-  order           Int
-  level           Int       @default(0)
-  placedLevel     Int? // diagnostic placement
-  lapses          Int       @default(0)
-  lastCheckedAt   DateTime?
-  lastSuccessAt   DateTime?
-  nextReviewAt    DateTime?
-  nextReviewTurn  Int?
-  reviewInterval  Int       @default(0) // minutes
-  createdAt       DateTime  @default(now())
+  id             String    @id @default(cuid())
+  sessionId      String
+  parentId       String?
+  key            String // short stable id used in prompts, e.g. "s3"
+  name           String
+  description    String?
+  order          Int
+  level          Int       @default(0)
+  placedLevel    Int? // diagnostic placement
+  lapses         Int       @default(0)
+  lastCheckedAt  DateTime?
+  lastSuccessAt  DateTime?
+  nextReviewAt   DateTime?
+  nextReviewTurn Int?
+  reviewInterval Int       @default(0) // minutes
+  createdAt      DateTime  @default(now())
 
   session  LearningSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   parent   Skill?          @relation("SkillTree", fields: [parentId], references: [id], onDelete: Cascade)
@@ -154,17 +155,17 @@ model Skill {
 }
 
 model Question {
-  id                 String    @id @default(cuid())
-  sessionId          String
-  skillKeys          String[] // one, or several for integrative items
-  phase              String // diagnostic | teaching | review | retest | final
-  kind               String // recall | predict | explain | apply | find_flaw | connect | derive | edge_case | teach_back | exercise | integrative
-  difficulty         Int
-  text               String
-  scaffolded         Boolean   @default(false) // asked after an explanation or as a narrowed follow-up: answers count as prompted
-  failedAttempts     Int       @default(0)
-  resolved           Boolean   @default(false)
-  askedAt            DateTime  @default(now())
+  id             String   @id @default(cuid())
+  sessionId      String
+  skillKeys      String[] // one, or several for integrative items
+  phase          String // diagnostic | teaching | review | retest | final
+  kind           String // recall | predict | explain | apply | find_flaw | connect | derive | edge_case | teach_back | exercise | integrative
+  difficulty     Int
+  text           String
+  scaffolded     Boolean  @default(false) // asked after an explanation or as a narrowed follow-up: answers count as prompted
+  failedAttempts Int      @default(0)
+  resolved       Boolean  @default(false)
+  askedAt        DateTime @default(now())
 
   session     LearningSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   assessments Assessment[]

@@ -9,7 +9,7 @@ import { usePrefs } from "@/components/providers/PrefsProvider";
 import { AITab } from "@/components/settings/AITab";
 import { PERSONALITIES, PERSONALITY_IDS } from "@/domain/personalities/personalities";
 import { resolveTheme, THEME_IDS, THEMES, type ThemePalette } from "@/domain/themes/themes";
-import { api, ApiError } from "@/lib/api";
+import { api, toUiError, type UiError } from "@/lib/api";
 
 type Tab = "appearance" | "mentor" | "ai" | "learning" | "account";
 const TABS: { id: Tab; label: string }[] = [
@@ -146,7 +146,7 @@ function Learning() {
 
 function Account() {
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError | null>(null);
   async function logout() {
     await api("/api/v1/auth/logout", { body: {} }).catch(() => {});
     window.location.href = "/login";
@@ -157,7 +157,7 @@ function Account() {
       await api("/api/v1/account", { method: "DELETE", body: { password } });
       window.location.href = "/register";
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Could not delete account.");
+      setError(toUiError(e, "Could not delete account."));
     }
   }
   return (
@@ -170,7 +170,7 @@ function Account() {
       <PixelFrame variant="dim" className="space-y-3">
         <p className="px-label" style={{ color: "#ff8a8a" }}>Danger zone</p>
         <Field label="Confirm with your password">{(id) => <input id={id} type="password" className="px-input" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />}</Field>
-        {error && <Notice tone="error">{error}</Notice>}
+        {error && <Notice tone="error" code={error.code}>{error.message}</Notice>}
         <PixelButton variant="danger" disabled={!password} onClick={deleteAccount}>Delete account</PixelButton>
       </PixelFrame>
     </div>

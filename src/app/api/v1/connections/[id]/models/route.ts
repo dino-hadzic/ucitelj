@@ -15,6 +15,6 @@ export const GET = route<{ id: string }>(async ({ user, params }) => {
     const models = (await p.adapter.listModels?.(p.ctx)) ?? [];
     return { models: models.length ? models : suggested.map((id) => ({ id })), discovered: models.length > 0 };
   } catch (e) {
-    return { models: suggested.map((id) => ({ id })), discovered: false, error: e instanceof AIError ? e.message : "Model discovery failed." };
+    return { models: suggested.map((id) => ({ id })), discovered: false, error: e instanceof AIError ? e.message : "Model discovery failed.", errorCode: e instanceof AIError ? `ai_${e.kind}` : "internal" };
   }
 }, { limit: 30, name: "connections.models" });

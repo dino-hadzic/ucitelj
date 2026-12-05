@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BlockBar, Notice, PixelButton, PixelFrame } from "@/components/pixel";
-import { api, ApiError } from "@/lib/api";
+import { api, toUiError, type UiError } from "@/lib/api";
 import type { SessionDTO } from "@/lib/types";
 
 const LABEL: Record<string, string> = {
@@ -24,18 +24,18 @@ const LABEL: Record<string, string> = {
 export default function SessionsPage() {
   const router = useRouter();
   const [sessions, setSessions] = useState<SessionDTO[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError | null>(null);
   const [importText, setImportText] = useState("");
   const [showImport, setShowImport] = useState(false);
 
-  const load = () => api<{ sessions: SessionDTO[] }>("/api/v1/sessions").then((r) => setSessions(r.sessions)).catch((e) => setError(e.message));
+  const load = () => api<{ sessions: SessionDTO[] }>("/api/v1/sessions").then((r) => setSessions(r.sessions)).catch((e) => setError(toUiError(e)));
   useEffect(() => {
     load();
   }, []);
 
   async function remove(s: SessionDTO) {
     if (!confirm(`Delete "${s.title}" and all its learning records? This cannot be undone.`)) return;
-    await api(`/api/v1/sessions/${s.id}`, { method: "DELETE" }).catch((e) => setError(e.message));
+    await api(`/api/v1/sessions/${s.id}`, { method: "DELETE" }).catch((e) => setError(toUiError(e)));
     load();
   }
 
@@ -45,7 +45,7 @@ export default function SessionsPage() {
       const r = await api<{ session: SessionDTO }>("/api/v1/sessions/import", { body: { text: importText } });
       router.push(`/learn/${r.session.id}`);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Import failed.");
+      setError(toUiError(e, "Import failed."));
     }
   }
 
@@ -67,7 +67,7 @@ export default function SessionsPage() {
           <PixelButton variant="primary" onClick={doImport} disabled={importText.length < 10}>Restore</PixelButton>
         </PixelFrame>
       )}
-      {error && <Notice tone="error">{error}</Notice>}
+      {error && <Notice tone="error" code={error.code}>{error.message}</Notice>}
       {sessions === null && <p className="font-dialogue opacity-60">Loading…</p>}
       {sessions?.length === 0 && <p className="font-dialogue opacity-70">No sessions yet. Begin with a question.</p>}
 

@@ -57,6 +57,7 @@ export type AIErrorKind =
   | "auth"
   | "not_found"
   | "rate_limit"
+  | "quota"
   | "timeout"
   | "bad_request"
   | "server"
@@ -78,7 +79,12 @@ export class AIError extends Error {
   }
 }
 
+/** Out-of-credit responses: OpenAI `insufficient_quota` (429), OpenRouter 402, Anthropic "credit balance is too low" (400). */
+export const isQuotaError = (status: number | undefined, detail = "") =>
+  status === 402 || /insufficient_quota|exceeded your current quota|credit balance is too low|insufficient (credits|balance)/i.test(detail);
+
 export function errorFromStatus(status: number, providerLabel: string, detail?: string): AIError {
+  if (isQuotaError(status, detail)) return new AIError("quota", `${providerLabel} says this account has no credit or quota left (HTTP ${status}).`, status, false, detail);
   if (status === 401 || status === 403) return new AIError("auth", `${providerLabel} rejected the API key (HTTP ${status}).`, status, false, detail);
   if (status === 404) return new AIError("not_found", `${providerLabel} could not find that model or endpoint (HTTP 404).`, status, false, detail);
   if (status === 429) return new AIError("rate_limit", `${providerLabel} is rate-limiting requests. Try again shortly.`, status, true, detail);

@@ -33,6 +33,10 @@
   .ok { color:var(--ok); } .error { color:var(--err); } .running { color:var(--accent); } .pending, .skipped { color:var(--dim); }
   .notice { padding:10px 14px; margin-top:12px; --b:var(--err); }
   .notice.info { --b:var(--dim); }
+  .errrow { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+  button.info { min-height:30px; padding:0 10px; flex-shrink:0; }
+  #errHelp { margin-top:10px; padding-top:10px; box-shadow:inset 0 2px 0 var(--dim); color:var(--text); }
+  #errHelp b { color:var(--accent); display:block; margin-bottom:4px; }
   label.choice { display:grid; grid-template-columns:1.6em 1fr; gap:6px; padding:10px; cursor:pointer; }
   label.choice:hover { background:#14111d; }
   label.choice input { margin-top:4px; accent-color:var(--accent); }
@@ -64,7 +68,10 @@
       <button id="btnRestart" class="hidden">Restart</button>
       <button id="btnStop" class="hidden">Stop</button>
     </div>
-    <div id="err" class="frame notice hidden" role="alert"></div>
+    <div id="err" class="frame notice hidden">
+      <div class="errrow"><span id="errText" role="alert"></span><button id="errInfo" class="info" aria-expanded="false" aria-controls="errHelp" title="What does this mean?" aria-label="What does this error mean?">i</button></div>
+      <div id="errHelp" class="hidden"></div>
+    </div>
   </section>
 
   <section class="frame">
@@ -142,7 +149,34 @@
 const TOKEN = "__TOKEN__";
 const $ = (id) => document.getElementById(id);
 const ICON = { ok: "✓", error: "✗", running: "…", pending: "·", skipped: "–" };
-let st = null, formLoaded = false, formDirty = false, quitting = false;
+let st = null, formLoaded = false, formDirty = false, quitting = false, shownProblem = null;
+
+// Explanations for the (i) button next to launcher errors: [pattern, what it means, what to do].
+const HELP = [
+  [/portable postgresql cannot run as root/i, "The built-in database refuses to run with administrator (root) rights, for safety.", "Run ./start.sh as your normal user (not with sudo), or pick Docker / an existing PostgreSQL server in Settings."],
+  [/downloading portable postgresql failed/i, "The built-in database is downloaded on first use, and that download failed.", "Check the internet connection and press Install & start again, or pick Docker / an existing PostgreSQL server."],
+  [/windows arm64/i, "The built-in database only exists for x64 Windows.", "Use x64 Node.js (delete .ucitelj\\node and run start.bat again), or pick Docker / an existing PostgreSQL server."],
+  [/docker is not installed/i, "You chose the Docker database, but Docker isn't installed on this computer.", "Install Docker Desktop (Windows) or Docker Engine (Linux), or switch to the portable PostgreSQL option, which needs nothing extra."],
+  [/docker is installed but not running/i, "Docker is installed, but its background service isn't started.", "Start Docker Desktop (Windows) or run sudo systemctl start docker (Linux), wait until it's ready, then press Install & start."],
+  [/did not become healthy/i, "The database container started but never became ready.", "Open the log, or run docker logs ucitelj-postgres. Restarting Docker usually helps."],
+  [/postgresql url|database url is not valid/i, "The address of your own PostgreSQL server is missing or malformed.", "Use the form postgresql://user:password@host:5432/ucitelj. Special characters in the password must be URL-encoded (@ becomes %40)."],
+  [/can't reach a database server/i, "Nothing answered at the database host and port you entered.", "Check that the PostgreSQL server is running, the host/port are right, and no firewall blocks it."],
+  [/no free port/i, "Every port near the one you chose is already used by other programs.", "Pick a different app port in Settings, or close programs using those ports."],
+  [/node\.js 20\.10/i, "Učitelj needs a newer Node.js than the one found.", "Delete the .ucitelj/node folder and run the start script again; it downloads a private Node.js automatically."],
+  [/app_encryption_key/i, "The encryption key in .env is not a valid 32-byte base64 key.", "Fix the APP_ENCRYPTION_KEY line, or delete it to generate a new one. Saved AI keys then have to be entered again."],
+  [/enable_mock_provider/i, "The development-only mock AI is enabled while running in production mode.", "Switch Mode to Development in Settings, or set ENABLE_MOCK_PROVIDER=false in .env."],
+  [/stopped while starting|did not answer within/i, "The Učitelj server crashed or hung during startup.", "Open the Live log and look at the last [app] lines for the reason. Rebuild often fixes a broken build."],
+  [/not a git checkout/i, "Update uses git, but this folder was downloaded as a ZIP.", "Download the new ZIP and copy your .env and .ucitelj folder into it."],
+  [/git pull failed/i, "Downloading the update failed, usually because of local file changes or no network.", "Check the Live log. If you edited files, undo or commit those changes first."],
+  [/shortcut/i, "The desktop shortcut couldn't be created.", "Check that your Desktop folder exists and is writable, or start Učitelj with the start script."],
+  [/busy/i, "Another action (start, stop, update…) is still running.", "Wait until it finishes, then try again."],
+  [/npm|exit code|failed/i, "A setup step (installing packages, migrating the database or building) failed.", "Open the Live log for the exact error. Reinstall packages or Rebuild in Tools often fixes it; check the internet connection for installs."],
+];
+function helpHtml(problem) {
+  const h = HELP.find(([re]) => re.test(problem));
+  const [why, fix] = h ? [h[1], h[2]] : ["The launcher hit an error it has no specific explanation for.", "Open the Live log below for details, then press Install & start again."];
+  return `<b>What happened</b>${esc(why)}<br><br><b>What to do</b>${esc(fix)}`;
+}
 
 async function post(path, body = {}) {
   const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json", "x-launcher-token": TOKEN }, body: JSON.stringify(body) });
@@ -169,7 +203,8 @@ function render() {
   if (clientError?.startsWith("Busy:") && !st.busy) clientError = null;
   const problem = clientError || st.lastError;
   $("err").classList.toggle("hidden", !problem);
-  $("err").textContent = problem ? `Problem: ${problem}` : "";
+  $("errText").textContent = problem ? `Problem: ${problem}` : "";
+  if (problem !== shownProblem) { shownProblem = problem; $("errHelp").innerHTML = problem ? helpHtml(problem) : ""; }
   $("steps").innerHTML = st.steps.map((s) => `<li><span class="${s.status}">${ICON[s.status] || "·"}</span><span>${s.label}</span><span class="d small ${s.status === "error" ? "error" : "muted"}">${esc(s.detail)}</span></li>`).join("");
   $("dockerState").textContent = st.docker.running ? "· detected, running" : st.docker.available ? "· installed but not running" : "· not found";
   $("dockerState").className = "small " + (st.docker.running ? "ok" : "muted");
@@ -226,6 +261,11 @@ const act = (id, fn) => $(id).addEventListener("click", async () => {
   $("toolMsg").textContent = "";
   try { await fn(); } catch (e) { clientError = e.message; }
   poll();
+});
+$("errInfo").addEventListener("click", () => {
+  const open = $("errHelp").classList.toggle("hidden") === false;
+  $("errInfo").setAttribute("aria-expanded", String(open));
+  $("errInfo").textContent = open ? "×" : "i";
 });
 act("btnStart", async () => { if (formDirty || st.firstRun) await saveForm(); $("saved").textContent = ""; await post("/api/start"); });
 act("btnStop", () => post("/api/stop"));

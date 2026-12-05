@@ -195,7 +195,7 @@ export function DialogueScreen({ initial }: { initial: SessionView }) {
 
           {error && (
             <div className="flex flex-wrap items-center gap-2">
-              <Notice tone="error">{error.message}</Notice>
+              <Notice tone="error" code={error.code}>{error.message}</Notice>
               {noProvider ? (
                 <Link href="/settings?tab=ai" className="px-btn primary">Configure AI</Link>
               ) : (

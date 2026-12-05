@@ -5,14 +5,14 @@ import { useState } from "react";
 import { MentorPortrait } from "@/components/mentor/MentorPortrait";
 import { Field, Notice, PixelButton, PixelFrame } from "@/components/pixel";
 import { usePrefs } from "@/components/providers/PrefsProvider";
-import { api, ApiError } from "@/lib/api";
+import { api, toUiError, type UiError } from "@/lib/api";
 
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const { theme, motion } = usePrefs();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function submit(e: React.FormEvent) {
@@ -23,7 +23,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       await api(`/api/v1/auth/${mode}`, { body: mode === "register" ? { email, password, displayName: name || undefined } : { email, password } });
       window.location.href = "/learn";
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong.");
+      setError(toUiError(err));
       setBusy(false);
     }
   }
@@ -45,7 +45,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         <Field label="Password" hint={mode === "register" ? "At least 10 characters." : undefined}>
           {(id) => <input id={id} className="px-input" type="password" required minLength={mode === "register" ? 10 : 1} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === "register" ? "new-password" : "current-password"} />}
         </Field>
-        {error && <Notice tone="error">{error}</Notice>}
+        {error && <Notice tone="error" code={error.code}>{error.message}</Notice>}
         <PixelButton type="submit" variant="primary" disabled={busy}>{busy ? "…" : mode === "login" ? "Enter" : "Create account"}</PixelButton>
       </PixelFrame>
       <p className="text-center text-sm opacity-70">

@@ -21,6 +21,7 @@ export function toConnectionDTO(c: ProviderConnection) {
     extraHeaderNames: Object.keys((c.extraHeaders as object | null) ?? {}),
     status: c.status,
     lastError: c.lastError,
+    lastErrorCode: c.lastErrorCode,
     lastTestedAt: c.lastTestedAt,
   };
 }

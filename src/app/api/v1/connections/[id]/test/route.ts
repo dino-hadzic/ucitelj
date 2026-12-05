@@ -13,6 +13,7 @@ export const POST = route<{ id: string }>(async ({ req, user, params }) => {
   const useModel = model || c.defaultModel;
   let status = "ok";
   let lastError: string | null = null;
+  let lastErrorCode: string | null = null;
   let latencyMs: number | null = null;
   let reply: string | null = null;
   try {
@@ -27,8 +28,9 @@ export const POST = route<{ id: string }>(async ({ req, user, params }) => {
   } catch (e) {
     status = "error";
     lastError = e instanceof AIError ? e.message : "Unexpected error while testing the connection.";
+    lastErrorCode = e instanceof AIError ? `ai_${e.kind}` : "internal";
     log.warn("provider.test_failed", { provider: c.providerId, kind: e instanceof AIError ? e.kind : "unknown", detail: e instanceof AIError ? e.detail : String(e) });
   }
-  const row = await db.providerConnection.update({ where: { id: c.id }, data: { status, lastError, lastTestedAt: new Date(), ...(useModel && status === "ok" ? { defaultModel: useModel } : {}) } });
-  return { connection: toConnectionDTO(row), result: { ok: status === "ok", latencyMs, reply, error: lastError } };
+  const row = await db.providerConnection.update({ where: { id: c.id }, data: { status, lastError, lastErrorCode, lastTestedAt: new Date(), ...(useModel && status === "ok" ? { defaultModel: useModel } : {}) } });
+  return { connection: toConnectionDTO(row), result: { ok: status === "ok", latencyMs, reply, error: lastError, errorCode: lastErrorCode } };
 }, { limit: 20, name: "connections.test" });
