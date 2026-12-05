@@ -189,6 +189,10 @@ function loadForm() {
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 async function poll() {
+  if (quitting) {
+    for (const b of document.querySelectorAll("button")) b.disabled = true;
+    return;
+  }
   try {
     st = await (await fetch("/api/status", { cache: "no-store" })).json();
     render();
