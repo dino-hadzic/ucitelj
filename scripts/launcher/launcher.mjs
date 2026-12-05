@@ -725,6 +725,9 @@ function dockerStatus() {
   return dockerCache.value;
 }
 
+/** Hide the password of a database URL; the UI sends the masked value back unchanged when it isn't edited. */
+const maskUrl = (u) => (u ? u.replace(/^(\w+:\/\/[^:/@]*:)[^@]*@/, "$1••••@") : u);
+
 let aiCache = { at: 0, value: [] };
 async function status() {
   if (Date.now() - aiCache.at > 10_000) aiCache = { at: Date.now(), value: await detectLocalAI() };
@@ -735,7 +738,7 @@ async function status() {
     busy,
     lastError,
     appUrl,
-    config: publicConfig,
+    config: { ...publicConfig, externalUrl: maskUrl(config.externalUrl) },
     steps: steps.map((s) => ({ ...s, ...stepState[s.id] })),
     platform: IS_WIN ? "windows" : process.platform,
     node: process.versions.node,
@@ -797,7 +800,7 @@ const server = http.createServer(async (req, res) => {
       case "/api/config": {
         const next = { ...config };
         if (["embedded", "docker", "external"].includes(body.dbMode)) next.dbMode = body.dbMode;
-        if (typeof body.externalUrl === "string") next.externalUrl = body.externalUrl.trim();
+        if (typeof body.externalUrl === "string" && body.externalUrl.trim() !== maskUrl(config.externalUrl)) next.externalUrl = body.externalUrl.trim();
         if (next.dbMode === "external" && next.externalUrl && !PG_URL_RE.test(next.externalUrl))
           return json(res, 400, { error: "Enter a PostgreSQL URL like postgresql://user:password@host:5432/ucitelj" });
         if (body.appPort !== undefined) {
