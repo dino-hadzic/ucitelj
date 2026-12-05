@@ -255,13 +255,24 @@ function drawLog() {
 }
 $("onlyLauncher").addEventListener("change", drawLog);
 let pending = false;
-new EventSource("/api/logs").onmessage = (ev) => {
-  lines.push(JSON.parse(ev.data));
-  if (lines.length > 2000) lines.splice(0, lines.length - 2000);
-  if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; drawLog(); }); }
-};
+// Browsers allow ~6 connections per host, so only visible tabs keep the log stream open (the server replays recent lines on connect).
+let logSource = null;
+function connectLog() {
+  if (logSource || document.hidden || quitting) return;
+  logSource = new EventSource("/api/logs");
+  logSource.onopen = () => { lines.length = 0; };
+  logSource.onmessage = (ev) => {
+    lines.push(JSON.parse(ev.data));
+    if (lines.length > 2000) lines.splice(0, lines.length - 2000);
+    if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; drawLog(); }); }
+  };
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { logSource?.close(); logSource = null; } else { connectLog(); poll(); }
+});
+connectLog();
 poll();
-setInterval(poll, 1500);
+setInterval(() => { if (!document.hidden) poll(); }, 1500);
 </script>
 </body>
 </html>
