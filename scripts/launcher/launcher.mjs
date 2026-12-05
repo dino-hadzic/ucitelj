@@ -375,6 +375,9 @@ async function startEmbedded() {
   if (!IS_WIN && process.getuid?.() === 0) {
     throw new Error("Portable PostgreSQL cannot run as root. Run start.sh as a normal user, or choose Docker / an existing PostgreSQL server.");
   }
+  if (IS_WIN && process.arch === "arm64") {
+    throw new Error("Portable PostgreSQL has no native Windows ARM64 build. Use an x64 Node.js (delete .ucitelj\\node and run start.bat again to get one), or choose Docker / an existing PostgreSQL server.");
+  }
   const EmbeddedPostgres = await loadEmbeddedPostgres();
   let pass = config.pgPassword;
   if (!pass) {
