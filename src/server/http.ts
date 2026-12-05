@@ -29,7 +29,9 @@ function assertSameOrigin(req: Request) {
   const origin = req.headers.get("origin");
   if (origin) {
     const allowed = new Set([env().APP_ORIGIN, new URL(req.url).origin]);
-    if (!allowed.has(origin)) throw fail(403, "bad_origin", "Request origin not allowed.");
+    // Next derives req.url from the bind address (e.g. 0.0.0.0 in LAN mode), so also accept the Host the browser used.
+    const host = req.headers.get("host");
+    if (!allowed.has(origin) && !(host && URL.canParse(origin) && new URL(origin).host === host)) throw fail(403, "bad_origin", "Request origin not allowed.");
   }
 }
 
