@@ -8,8 +8,10 @@ $ProgressPreference = "SilentlyContinue"
 $root = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 $state = Join-Path $root ".ucitelj"
 $target = Join-Path $state "node"
-# Always x64: Windows 11 on ARM runs it emulated, and the portable PostgreSQL only ships x64 Windows binaries.
-$arch = "x64"
+# x64 on Windows 11 ARM (runs emulated) because the portable PostgreSQL only ships x64 Windows binaries.
+# Windows 10 ARM can't run x64 programs, so it gets the native ARM64 build (use Docker or an existing database there).
+$isArm = $env:PROCESSOR_ARCHITECTURE -eq "ARM64" -or $env:PROCESSOR_ARCHITEW6432 -eq "ARM64"
+$arch = if ($isArm -and [Environment]::OSVersion.Version.Build -lt 22000) { "arm64" } else { "x64" }
 $name = "node-v$Version-win-$arch"
 $base = "https://nodejs.org/dist/v$Version"
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("ucitelj-node-" + [Guid]::NewGuid())
