@@ -28,7 +28,8 @@ Double-click **`start.bat`** in the folder.
 3. Pick a database:
    * **Portable PostgreSQL** (recommended): a private PostgreSQL 16 stored in `.ucitelj\pgdata`. It starts and
      stops with the launcher.
-   * **Docker**: uses `docker-compose.yml` (PostgreSQL on port 5433). Needs Docker Desktop to be running.
+   * **Docker**: uses `docker-compose.yml` (PostgreSQL on port 5433). Needs Docker Desktop to be running. The
+     launcher stops the container on Quit only if it started it.
    * **Existing PostgreSQL**: paste a `postgresql://user:password@host:5432/dbname` URL.
 4. Click **Install & start**. The first run installs packages, creates `.env` with a new encryption key, prepares
    the database, builds the app and starts it. It takes about 2–5 minutes. Later starts take a few seconds.

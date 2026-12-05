@@ -30,6 +30,7 @@ cd ucitelj
      stops with the launcher. It can't run as root, so run `start.sh` as a normal user.
    * **Docker**: uses `docker-compose.yml` (PostgreSQL on port 5433). Your user needs Docker access
      (`sudo usermod -aG docker $USER`, then log out and back in).
+     The launcher stops the container on Quit only if it started it.
    * **Existing PostgreSQL**: paste a `postgresql://user:password@host:5432/dbname` URL.
 4. Click **Install & start**. The first run installs packages, creates `.env` with a new encryption key, prepares
    the database, builds the app and starts it. It takes about 2–5 minutes. Later starts take a few seconds.
