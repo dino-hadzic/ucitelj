@@ -284,8 +284,9 @@ const steps = [
 ];
 const stepState = Object.fromEntries(steps.map((s) => [s.id, { status: "pending", detail: "" }]));
 const setStep = (id, status, detail = "") => {
+  const prev = stepState[id];
   stepState[id] = { status, detail };
-  if (detail && status !== "running") log(`${steps.find((s) => s.id === id).label}: ${detail}`);
+  if (detail && status !== "running" && (prev.status !== status || prev.detail !== detail)) log(`${steps.find((s) => s.id === id).label}: ${detail}`);
 };
 
 let busy = null; // name of the running action
