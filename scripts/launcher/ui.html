@@ -166,6 +166,7 @@ function render() {
   $("btnStart").disabled = busy;
   for (const id of ["btnOpen", "btnRestart", "btnStop"]) $(id).classList.toggle("hidden", !running && !(id === "btnStop" && busy));
   for (const id of ["btnRestart", "btnStop", "btnUpdate", "btnRebuild", "btnReinstall", "btnSave"]) $(id).disabled = busy;
+  if (clientError?.startsWith("Busy:") && !st.busy) clientError = null;
   const problem = clientError || st.lastError;
   $("err").classList.toggle("hidden", !problem);
   $("err").textContent = problem ? `Problem: ${problem}` : "";
@@ -238,6 +239,10 @@ act("btnQuit", async () => {
   if (!confirm("Stop Učitelj and the database, and close the launcher?")) return;
   quitting = true;
   await post("/api/quit");
+  st = { ...st, appUrl: null, busy: null, lastError: null, steps: st.steps.map((s) => ({ ...s, status: "pending", detail: "stopped" })) };
+  clientError = null;
+  render();
+  for (const b of document.querySelectorAll("button")) b.disabled = true;
   $("headline").textContent = "Stopped. You can close this tab. Run start.bat / start.sh to start again.";
 });
 
