@@ -649,6 +649,7 @@ async function startAll({ forceDeps = false, forceBuild = false, open = true } =
   await ensureBuild(forceBuild);
   await startApp();
   log(`Učitelj is ready: ${appUrl}`);
+  for (const u of lanUrls()) log(`Other devices on your network can use: ${u}`);
   if (open) openBrowser(appUrl);
 }
 
@@ -725,6 +726,16 @@ function dockerStatus() {
   return dockerCache.value;
 }
 
+/** http://<ip>:<port> for each LAN IPv4 address, shown when "Allow other devices" is on. */
+function lanUrls() {
+  if (!config.lan || !appUrl) return [];
+  const port = new URL(appUrl).port;
+  return Object.values(os.networkInterfaces())
+    .flat()
+    .filter((a) => a && a.family === "IPv4" && !a.internal)
+    .map((a) => `http://${a.address}:${port}`);
+}
+
 /** Hide the password of a database URL; the UI sends the masked value back unchanged when it isn't edited. */
 const maskUrl = (u) => (u ? u.replace(/^(\w+:\/\/[^:/@]*:)[^@]*@/, "$1••••@") : u);
 
@@ -738,6 +749,7 @@ async function status() {
     busy,
     lastError,
     appUrl,
+    lanUrls: lanUrls(),
     config: { ...publicConfig, externalUrl: maskUrl(config.externalUrl) },
     steps: steps.map((s) => ({ ...s, ...stepState[s.id] })),
     platform: IS_WIN ? "windows" : process.platform,

@@ -157,6 +157,7 @@ function render() {
   $("sys").textContent = `${st.platform} · Node ${st.node} · ${st.root}`;
   $("headline").innerHTML = busy ? `Working: ${st.busy}… <span class="muted small">(see the progress below)</span>`
     : running ? `Učitelj is running at <a href="${st.appUrl}" target="_blank" rel="noopener">${st.appUrl}</a>`
+      + (st.lanUrls?.length ? ` <span class="muted small">· other devices: ${st.lanUrls.map(esc).join(", ")}</span>` : "")
     : st.firstRun ? "Welcome! Pick a database below (the default is fine), then press <b>Install &amp; start</b>."
     : "Učitelj is stopped.";
   $("btnStart").textContent = st.firstRun ? "Install & start" : "Start";
