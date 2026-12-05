@@ -103,7 +103,9 @@ function readEnv() {
     const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
     if (!m) continue;
     let v = m[2];
-    if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
+    const q = v.match(/^(["'])(.*)\1\s*(#.*)?$/);
+    if (q) v = q[2];
+    else v = v.replace(/\s+#.*$/, "");
     out[m[1]] = v;
   }
   return out;
