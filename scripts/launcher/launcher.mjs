@@ -298,6 +298,7 @@ let appUrl = null;
 let appSig = null; // settings the running app was started with
 const settingsSig = () => JSON.stringify([config.dbMode, config.externalUrl, config.pgPort, config.appPort, config.mode, config.lan]);
 let embeddedPg = null;
+let dockerStartedByUs = false; // stop the container on Stop/Quit only if we started it
 let lastError = null;
 
 // ------------------------------------------------------------------ steps
@@ -456,6 +457,7 @@ async function startDocker() {
   if (!compose) throw new Error("Docker is not installed (or `docker compose` is missing). Install Docker Desktop / Docker Engine, or choose the portable PostgreSQL option.");
   if (!dockerInfo().running) throw new Error("Docker is installed but not running. Start Docker Desktop (Windows) or `sudo systemctl start docker` (Linux), then press Start again.");
   setStep("db", "running", "starting the ucitelj-postgres container…");
+  const wasRunning = String(spawnSync("docker", ["inspect", "-f", "{{.State.Running}}", "ucitelj-postgres"], { windowsHide: true }).stdout).trim() === "true";
   let r = await run("docker", compose[0], [...compose[1], "up", "-d", "db"]);
   if (r.code !== 0 && /container name .*ucitelj-postgres.* already in use/i.test(r.out)) {
     log("A ucitelj-postgres container already exists (probably from another copy of Učitelj); reusing it.");
@@ -474,6 +476,7 @@ async function startDocker() {
     const s = spawnSync("docker", ["inspect", "-f", "{{.State.Health.Status}}", "ucitelj-postgres"], { windowsHide: true });
     if (String(s.stdout).trim() === "healthy") {
       if (readEnv().DATABASE_URL !== DOCKER_URL) setEnv({ DATABASE_URL: DOCKER_URL });
+      if (!wasRunning) dockerStartedByUs = true;
       return setStep("db", "ok", "Docker container ucitelj-postgres on localhost:5433");
     }
     await sleep(1000);
@@ -601,6 +604,10 @@ async function stopApp() {
 }
 
 async function stopDb() {
+  if (dockerStartedByUs) {
+    dockerStartedByUs = false;
+    await run("docker", "docker", ["stop", "ucitelj-postgres"]);
+  }
   if (!embeddedPg) return;
   try {
     await embeddedPg.stop();
