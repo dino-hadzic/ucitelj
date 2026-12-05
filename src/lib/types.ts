@@ -95,6 +95,7 @@ export interface ConnectionDTO {
   extraHeaderNames: string[];
   status: string;
   lastError: string | null;
+  lastErrorCode: string | null;
   lastTestedAt: string | null;
 }
 

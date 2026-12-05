@@ -1,6 +1,7 @@
 "use client";
 
-import { forwardRef, useId } from "react";
+import { forwardRef, useId, useState } from "react";
+import { explainError } from "@/lib/error-help";
 
 type Div = React.HTMLAttributes<HTMLDivElement>;
 
@@ -82,11 +83,35 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs:
   );
 }
 
-export function Notice({ tone = "info", children }: { tone?: "info" | "error" | "ok"; children: React.ReactNode }) {
+/** Status line. Error notices get an (i) button that opens a card explaining the error `code` and how to fix it. */
+export function Notice({ tone = "info", code, children }: { tone?: "info" | "error" | "ok"; code?: string | null; children: React.ReactNode }) {
   const color = tone === "error" ? "#ff8a8a" : tone === "ok" ? "#7dffb0" : "var(--c-accent)";
+  const [open, setOpen] = useState(false);
+  const helpId = useId();
+  const help = tone === "error" ? explainError(code) : null;
   return (
-    <div role={tone === "error" ? "alert" : "status"} className="font-dialogue px-3 py-2" style={{ color, boxShadow: `inset 4px 0 0 ${color}` }}>
-      {children}
+    <div className="flex min-w-0 flex-1 flex-col gap-2">
+      <div role={tone === "error" ? "alert" : "status"} className="font-dialogue flex items-start justify-between gap-3 px-3 py-2" style={{ color, boxShadow: `inset 4px 0 0 ${color}` }}>
+        <div className="min-w-0">{children}</div>
+        {help && (
+          <button type="button" className="px-btn shrink-0 !min-h-8 !px-2.5 font-dialogue" aria-expanded={open} aria-controls={helpId} aria-label="What does this error mean?" title="What does this mean?" onClick={() => setOpen((v) => !v)}>
+            {open ? "×" : "i"}
+          </button>
+        )}
+      </div>
+      {help && open && (
+        <PixelFrame id={helpId} variant="dim" className="font-dialogue space-y-2" role="region" aria-label="Error explanation">
+          <p className="px-label" style={{ color: "var(--c-accent)" }}>{help.title}</p>
+          <p>{help.why}</p>
+          {help.fix.length > 0 && (
+            <>
+              <p className="px-label">What to do</p>
+              <ul className="space-y-1">{help.fix.map((f) => <li key={f}>▸ {f}</li>)}</ul>
+            </>
+          )}
+          {code && <p className="text-sm opacity-50">Error code: {code}</p>}
+        </PixelFrame>
+      )}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import type { AIAdapter } from "../types";
-import { AIError } from "../types";
+import { AIError, isQuotaError } from "../types";
 
 /**
  * Anthropic Messages API via the official SDK.
@@ -18,6 +18,8 @@ function mapError(e: unknown): never {
   if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError)
     throw new AIError("auth", "Anthropic rejected the API key.", e.status);
   if (e instanceof Anthropic.NotFoundError) throw new AIError("not_found", "Anthropic could not find that model.", 404);
+  if (e instanceof Anthropic.APIError && isQuotaError(e.status, e.message))
+    throw new AIError("quota", "Anthropic says this account has no credit left.", e.status, false, e.message.slice(0, 300));
   if (e instanceof Anthropic.RateLimitError) throw new AIError("rate_limit", "Anthropic is rate-limiting requests. Try again shortly.", 429, true);
   if (e instanceof Anthropic.BadRequestError) throw new AIError("bad_request", "Anthropic rejected the request.", 400, false, e.message.slice(0, 300));
   if (e instanceof Anthropic.APIConnectionTimeoutError) throw new AIError("timeout", "Anthropic did not respond in time.", undefined, true);

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Field, Notice, PixelButton, PixelFrame } from "@/components/pixel";
 import { usePrefs } from "@/components/providers/PrefsProvider";
-import { api, ApiError } from "@/lib/api";
+import { api, toUiError, type UiError } from "@/lib/api";
 import type { ConnectionDTO, ProviderDef } from "@/lib/types";
 
 const GROUPS: Record<string, string> = { direct: "Model providers", gateway: "Gateways", inference: "Inference hosts", enterprise: "Enterprise", local: "Local / self-hosted", dev: "Development" };
@@ -14,7 +14,7 @@ export function AITab() {
   const [planned, setPlanned] = useState<string[]>([]);
   const [connections, setConnections] = useState<ConnectionDTO[]>([]);
   const [adding, setAdding] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError | null>(null);
 
   const load = async () => {
     const [p, c] = await Promise.all([api<{ providers: ProviderDef[]; planned: string[] }>("/api/v1/providers"), api<{ connections: ConnectionDTO[] }>("/api/v1/connections")]);
@@ -23,7 +23,7 @@ export function AITab() {
     setConnections(c.connections);
   };
   useEffect(() => {
-    load().catch((e) => setError(e.message));
+    load().catch((e) => setError(toUiError(e)));
   }, []);
 
   return (
@@ -31,7 +31,7 @@ export function AITab() {
       <p className="font-dialogue opacity-80">
         Connect any model you like. Keys are encrypted on the server and never shown again — only a masked hint. Switching models never resets your progress.
       </p>
-      {error && <Notice tone="error">{error}</Notice>}
+      {error && <Notice tone="error" code={error.code}>{error.message}</Notice>}
       {connections.length === 0 && !adding && <Notice>No AI connected yet. Add one to start learning.</Notice>}
       <ul className="space-y-3">
         {connections.map((c) => (
@@ -58,17 +58,20 @@ function ConnectionCard({ c, isDefault, onDefault, onChange }: { c: ConnectionDT
   const [models, setModels] = useState<{ id: string; label?: string }[] | null>(null);
   const [model, setModel] = useState(c.defaultModel ?? "");
   const [busy, setBusy] = useState<string | null>(null);
-  const [msg, setMsg] = useState<{ tone: "ok" | "error" | "info"; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ tone: "ok" | "error" | "info"; text: string; code?: string | null } | null>(null);
   const [newKey, setNewKey] = useState("");
   const [editKey, setEditKey] = useState(false);
 
   async function discover() {
     setBusy("models");
     try {
-      const r = await api<{ models: { id: string; label?: string }[]; discovered: boolean; error?: string }>(`/api/v1/connections/${c.id}/models`);
+      const r = await api<{ models: { id: string; label?: string }[]; discovered: boolean; error?: string; errorCode?: string }>(`/api/v1/connections/${c.id}/models`);
       setModels(r.models);
-      if (r.error) setMsg({ tone: "error", text: r.error });
+      if (r.error) setMsg({ tone: "error", text: r.error, code: r.errorCode });
       else if (!r.discovered) setMsg({ tone: "info", text: "This provider doesn't list models; type a model id." });
+    } catch (e) {
+      const err = toUiError(e, "Could not list models.");
+      setMsg({ tone: "error", text: err.message, code: err.code });
     } finally {
       setBusy(null);
     }
@@ -78,17 +81,26 @@ function ConnectionCard({ c, isDefault, onDefault, onChange }: { c: ConnectionDT
     setMsg(null);
     try {
       if (model !== (c.defaultModel ?? "")) await api(`/api/v1/connections/${c.id}`, { method: "PATCH", body: { defaultModel: model || null } });
-      const r = await api<{ result: { ok: boolean; latencyMs: number | null; error: string | null } }>(`/api/v1/connections/${c.id}/test`, { body: { model } });
-      setMsg(r.result.ok ? { tone: "ok", text: `Connected · ${r.result.latencyMs} ms` } : { tone: "error", text: r.result.error ?? "Failed." });
+      const r = await api<{ result: { ok: boolean; latencyMs: number | null; error: string | null; errorCode: string | null } }>(`/api/v1/connections/${c.id}/test`, { body: { model } });
+      setMsg(r.result.ok ? { tone: "ok", text: `Connected · ${r.result.latencyMs} ms` } : { tone: "error", text: r.result.error ?? "Failed.", code: r.result.errorCode });
       onChange();
     } catch (e) {
-      setMsg({ tone: "error", text: e instanceof ApiError ? e.message : "Test failed." });
+      const err = toUiError(e, "Test failed.");
+      setMsg({ tone: "error", text: err.message, code: err.code });
     } finally {
       setBusy(null);
     }
   }
+  const fail = (e: unknown, fallback: string) => {
+    const err = toUiError(e, fallback);
+    setMsg({ tone: "error", text: err.message, code: err.code });
+  };
   async function saveKey() {
-    await api(`/api/v1/connections/${c.id}`, { method: "PATCH", body: { apiKey: newKey } });
+    try {
+      await api(`/api/v1/connections/${c.id}`, { method: "PATCH", body: { apiKey: newKey } });
+    } catch (e) {
+      return fail(e, "Could not save the key.");
+    }
     setNewKey("");
     setEditKey(false);
     setMsg({ tone: "info", text: "Key replaced. Test the connection." });
@@ -96,7 +108,11 @@ function ConnectionCard({ c, isDefault, onDefault, onChange }: { c: ConnectionDT
   }
   async function remove() {
     if (!confirm(`Remove "${c.label}"? Its stored key is deleted permanently.`)) return;
-    await api(`/api/v1/connections/${c.id}`, { method: "DELETE" });
+    try {
+      await api(`/api/v1/connections/${c.id}`, { method: "DELETE" });
+    } catch (e) {
+      return fail(e, "Could not remove the connection.");
+    }
     onChange();
   }
 
@@ -138,8 +154,8 @@ function ConnectionCard({ c, isDefault, onDefault, onChange }: { c: ConnectionDT
         ) : (
           <button className="px-label underline" onClick={() => setEditKey(true)}>{c.hasKey ? "Replace key" : "Add key"}</button>
         )}
-        {c.lastError && !msg && <Notice tone="error">{c.lastError}</Notice>}
-        {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+        {c.lastError && !msg && <Notice tone="error" code={c.lastErrorCode}>{c.lastError}</Notice>}
+        {msg && <Notice tone={msg.tone} code={msg.code}>{msg.text}</Notice>}
       </PixelFrame>
     </li>
   );
@@ -152,7 +168,7 @@ function AddConnection({ providers, onDone, onCancel }: { providers: ProviderDef
   const [baseUrl, setBaseUrl] = useState("");
   const [label, setLabel] = useState("");
   const [model, setModel] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -176,7 +192,7 @@ function AddConnection({ providers, onDone, onCancel }: { providers: ProviderDef
       });
       onDone();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not save.");
+      setError(toUiError(err, "Could not save."));
       setBusy(false);
     }
   }
@@ -220,7 +236,7 @@ function AddConnection({ providers, onDone, onCancel }: { providers: ProviderDef
           </>
         )}
       </Field>
-      {error && <Notice tone="error">{error}</Notice>}
+      {error && <Notice tone="error" code={error.code}>{error.message}</Notice>}
       <div className="flex gap-2">
         <PixelButton type="submit" variant="primary" disabled={busy}>Save</PixelButton>
         <PixelButton variant="ghost" onClick={onCancel}>Cancel</PixelButton>

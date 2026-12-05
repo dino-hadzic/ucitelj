@@ -130,7 +130,7 @@ async function providerFor(userId: string, row: LearningSession, prefs: { defaul
 function aiToHttp(e: unknown): never {
   if (e instanceof AIError) {
     log.warn("tutor.ai_error", { kind: e.kind, status: e.status, detail: e.detail });
-    const status = e.kind === "rate_limit" ? 429 : e.kind === "auth" || e.kind === "config" ? 400 : 502;
+    const status = e.kind === "rate_limit" || e.kind === "quota" ? 429 : e.kind === "auth" || e.kind === "config" ? 400 : 502;
     throw fail(status, `ai_${e.kind}`, e.message, { retryable: e.retryable });
   }
   throw e;
