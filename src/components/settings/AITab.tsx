@@ -81,6 +81,7 @@ function ConnectionCard({ c, isDefault, onDefault, onChange }: { c: ConnectionDT
     if (model.trim() === (c.defaultModel ?? "")) return;
     try {
       await api(`/api/v1/connections/${c.id}`, { method: "PATCH", body: { defaultModel: model.trim() || null } });
+      if (isDefault) onDefault(model.trim() || null);
       onChange();
     } catch (e) {
       fail(e, "Could not save the model.");

@@ -119,7 +119,7 @@ async function providerFor(userId: string, row: LearningSession, prefs: { defaul
   const connId = row.connectionId ?? prefs.defaultConnectionId;
   const conn = connId ? await db.providerConnection.findFirst({ where: { id: connId, userId } }) : await db.providerConnection.findFirst({ where: { userId }, orderBy: { createdAt: "asc" } });
   if (!conn) throw fail(400, "no_provider", "Connect an AI model first (Settings → AI configuration).");
-  const model = (row.connectionId === conn.id ? row.model : null) || conn.defaultModel || prefs.defaultModel;
+  const model = (row.connectionId === conn.id ? row.model : null) || conn.defaultModel || (conn.id === prefs.defaultConnectionId ? prefs.defaultModel : null);
   if (!model) throw fail(400, "no_model", "Choose a model for this connection (Settings → AI configuration).");
   try {
     return { p: await resolveConnection(conn), model, connectionId: conn.id };
