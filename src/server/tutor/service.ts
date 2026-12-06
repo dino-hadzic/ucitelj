@@ -469,7 +469,10 @@ async function learningTurn(userId: string, loaded: Loaded, prefs: Awaited<Retur
       await followUp(userId, fresh, prefs, created, p, model);
     } catch (e) {
       // The answer is already saved; report the failure without losing it. The next request recovers the step.
-      if (!(e instanceof HttpError)) throw e;
+      if (!(e instanceof HttpError)) {
+        log.error("tutor.follow_up_failed", { sessionId: loaded.row.id, error: e });
+        return { code: "internal", message: "Something went wrong on our side." };
+      }
       const reason = typeof e.extra?.reason === "string" ? e.extra.reason : undefined;
       return { code: e.code, message: e.message, ...(reason ? { reason } : {}) };
     }
