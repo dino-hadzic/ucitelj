@@ -1,6 +1,7 @@
+import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/server/db";
-import { body, route } from "@/server/http";
+import { body, fail, route } from "@/server/http";
 import { THEME_IDS } from "@/domain/themes/themes";
 import { PERSONALITY_IDS } from "@/domain/personalities/personalities";
 
@@ -30,10 +31,11 @@ export const GET = route(async ({ user }) => {
 export const PUT = route(async ({ req, user }) => {
   const input = await body(req, Input);
   if (input.defaultConnectionId) {
-    await db.providerConnection.findFirstOrThrow({ where: { id: input.defaultConnectionId, userId: user.id } });
+    const c = await db.providerConnection.findFirst({ where: { id: input.defaultConnectionId, userId: user.id }, select: { id: true } });
+    if (!c) throw fail(400, "bad_connection", "Unknown connection.");
   }
   const { customTheme, ...rest } = input;
-  const data = { ...rest, ...(customTheme !== undefined ? { customTheme: customTheme ?? undefined } : {}) };
+  const data = { ...rest, ...(customTheme !== undefined ? { customTheme: customTheme ?? Prisma.DbNull } : {}) };
   const prefs = await db.userPreferences.upsert({
     where: { userId: user.id },
     create: { userId: user.id, ...data },

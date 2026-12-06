@@ -84,6 +84,8 @@ export interface TurnResponse {
   messages: MessageDTO[];
   skillMap: SkillMapView | null;
   redirectSessionId?: string;
+  /** The learner's turn was saved, but the engine's next step failed; retry with text = null. */
+  followUpError?: { code: string; message: string; reason?: string };
 }
 
 // ---------------------------------------------------------------- concurrency guard
@@ -117,7 +119,7 @@ async function providerFor(userId: string, row: LearningSession, prefs: { defaul
   const connId = row.connectionId ?? prefs.defaultConnectionId;
   const conn = connId ? await db.providerConnection.findFirst({ where: { id: connId, userId } }) : await db.providerConnection.findFirst({ where: { userId }, orderBy: { createdAt: "asc" } });
   if (!conn) throw fail(400, "no_provider", "Connect an AI model first (Settings → AI configuration).");
-  const model = (row.connectionId === conn.id ? row.model : null) || conn.defaultModel || prefs.defaultModel;
+  const model = (row.connectionId === conn.id ? row.model : null) || conn.defaultModel || (conn.id === prefs.defaultConnectionId ? prefs.defaultModel : null);
   if (!model) throw fail(400, "no_model", "Choose a model for this connection (Settings → AI configuration).");
   try {
     return { p: await resolveConnection(conn), model, connectionId: conn.id };
@@ -228,8 +230,8 @@ export async function handleTurn(userId: string, sessionId: string, text: string
 
     if (command === "harder") loaded.snap.difficulty = Math.min(5, loaded.snap.difficulty + 1);
     if (command === "easier") loaded.snap.difficulty = Math.max(1, loaded.snap.difficulty - 1);
-    await learningTurn(userId, loaded, prefs, trimmed, command, created);
-    return response(loaded.row.id, created);
+    const followUpError = await learningTurn(userId, loaded, prefs, trimmed, command, created);
+    return { ...(await response(loaded.row.id, created)), ...(followUpError ? { followUpError } : {}) };
   });
 }
 
@@ -320,7 +322,7 @@ export async function pauseSession(userId: string, sessionId: string) {
 // ---------------------------------------------------------------- AI-driven turns
 
 async function intentTurn(userId: string, loaded: Loaded, prefs: Awaited<ReturnType<typeof personalityFor>>, text: string, created: Message[]) {
-  const { p, model, connectionId } = await providerFor(userId, loaded.row, prefs);
+  const { p, model } = await providerFor(userId, loaded.row, prefs);
   const history = await recentHistory(loaded.row.id);
   let intent;
   try {
@@ -367,7 +369,7 @@ async function intentTurn(userId: string, loaded: Loaded, prefs: Awaited<ReturnT
           next,
           newSkills: c.skills,
           newQuestion: c.firstQuestion,
-          sessionPatch: { title: cur.value.topic, topic: cur.value.topic, objective: iv.objective, target: next.target, connectionId, model },
+          sessionPatch: { title: cur.value.topic, topic: cur.value.topic, objective: iv.objective, target: next.target },
         });
         return writeMessages(t, loaded.row.id, [
           { role: "user", content: text },
@@ -463,8 +465,16 @@ async function learningTurn(userId: string, loaded: Loaded, prefs: Awaited<Retur
 
   if (r.followUp) {
     const fresh = await loadSnap(userId, loaded.row.id);
-    await followUp(userId, fresh, prefs, created, p, model);
+    try {
+      await followUp(userId, fresh, prefs, created, p, model);
+    } catch (e) {
+      // The answer is already saved; report the failure without losing it. The next request recovers the step.
+      if (!(e instanceof HttpError)) throw e;
+      const reason = typeof e.extra?.reason === "string" ? e.extra.reason : undefined;
+      return { code: e.code, message: e.message, ...(reason ? { reason } : {}) };
+    }
   }
+  return undefined;
 }
 
 /** Engine-initiated steps. Each one is its own transaction so a provider failure leaves a recoverable state. */

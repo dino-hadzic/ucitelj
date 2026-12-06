@@ -76,6 +76,16 @@ function ConnectionCard({ c, isDefault, onDefault, onChange }: { c: ConnectionDT
       setBusy(null);
     }
   }
+  // The tutor uses the connection's model, so persist edits even when Test isn't pressed.
+  async function saveModel() {
+    if (model.trim() === (c.defaultModel ?? "")) return;
+    try {
+      await api(`/api/v1/connections/${c.id}`, { method: "PATCH", body: { defaultModel: model.trim() || null } });
+      onChange();
+    } catch (e) {
+      fail(e, "Could not save the model.");
+    }
+  }
   async function test() {
     setBusy("test");
     setMsg(null);
@@ -135,7 +145,7 @@ function ConnectionCard({ c, isDefault, onDefault, onChange }: { c: ConnectionDT
             <Field label="Model">
               {(id) => (
                 <>
-                  <input id={id} list={`models-${c.id}`} className="px-input" value={model} onChange={(e) => setModel(e.target.value)} placeholder="model id" />
+                  <input id={id} list={`models-${c.id}`} className="px-input" value={model} onChange={(e) => setModel(e.target.value)} onBlur={saveModel} placeholder="model id" />
                   <datalist id={`models-${c.id}`}>{models?.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</datalist>
                 </>
               )}
@@ -143,7 +153,7 @@ function ConnectionCard({ c, isDefault, onDefault, onChange }: { c: ConnectionDT
           </div>
           <PixelButton onClick={discover} disabled={!!busy}>{busy === "models" ? "…" : "List models"}</PixelButton>
           <PixelButton onClick={test} disabled={!!busy || !model}>{busy === "test" ? "Testing…" : "Test"}</PixelButton>
-          {!isDefault && <PixelButton onClick={() => onDefault(model || null)}>Make default</PixelButton>}
+          {!isDefault && <PixelButton onClick={async () => { await saveModel(); onDefault(model.trim() || null); }}>Make default</PixelButton>}
         </div>
         {editKey ? (
           <div className="flex flex-wrap items-end gap-2">

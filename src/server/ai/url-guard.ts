@@ -7,13 +7,26 @@ import { AIError } from "./types";
  * SSRF guard for user-supplied endpoints. Blocks loopback/private/link-local targets
  * unless ALLOW_PRIVATE_ENDPOINTS=true (needed for local Ollama / LM Studio / vLLM).
  */
-function isPrivate(ip: string): boolean {
-  if (ip.includes(":")) {
-    const l = ip.toLowerCase();
-    return l === "::1" || l.startsWith("fc") || l.startsWith("fd") || l.startsWith("fe80") || l === "::" || l.startsWith("::ffff:127.") || l.startsWith("::ffff:10.") || l.startsWith("::ffff:192.168.");
-  }
+function isPrivateV4(ip: string): boolean {
   const [a, b] = ip.split(".").map(Number);
-  return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+  return a === 10 || a === 127 || a === 0 || a >= 224 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+}
+
+/** IPv4 embedded in an IPv4-mapped/compatible IPv6 address, in dotted (::ffff:1.2.3.4) or hex (::ffff:102:304) form. */
+function embeddedV4(l: string): string | null {
+  const m = l.match(/^::(?:ffff:(?:0:)?)?(?:(\d+\.\d+\.\d+\.\d+)|([0-9a-f]{1,4}):([0-9a-f]{1,4}))$/);
+  if (!m) return null;
+  if (m[1]) return m[1];
+  const hi = parseInt(m[2], 16), lo = parseInt(m[3], 16);
+  return [hi >> 8, hi & 255, lo >> 8, lo & 255].join(".");
+}
+
+function isPrivate(ip: string): boolean {
+  if (!ip.includes(":")) return isPrivateV4(ip);
+  const l = ip.toLowerCase();
+  const v4 = embeddedV4(l);
+  if (v4) return isPrivateV4(v4);
+  return l === "::1" || l === "::" || /^f[cd]/.test(l) || /^fe[89ab]/.test(l) || l.startsWith("ff") || l.startsWith("64:ff9b:");
 }
 
 export async function assertSafeEndpoint(raw: string, allowPrivate: boolean): Promise<URL> {

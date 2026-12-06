@@ -62,5 +62,7 @@ describe("SSRF guard", () => {
     await expect(assertSafeEndpoint("https://10.0.0.5/v1", false)).rejects.toThrow();
     await expect(assertSafeEndpoint("https://user:pw@example.com/v1", true)).rejects.toThrow();
     await expect(assertSafeEndpoint("http://127.0.0.1:11434/v1", true)).resolves.toBeInstanceOf(URL);
+    for (const u of ["https://[::ffff:127.0.0.1]/v1", "https://[::ffff:a9fe:a9fe]/v1", "https://[::ffff:172.20.0.1]/v1", "https://[fe90::1]/v1", "https://169.254.169.254/v1"])
+      await expect(assertSafeEndpoint(u, false)).rejects.toThrow(/Private-network/);
   });
 });

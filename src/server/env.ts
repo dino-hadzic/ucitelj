@@ -16,6 +16,7 @@ const EnvSchema = z.object({
   APP_ORIGIN: z.string().url().default("http://localhost:3000"),
   ALLOW_PRIVATE_ENDPOINTS: bool,
   ENABLE_MOCK_PROVIDER: bool,
+  TRUST_PROXY: bool, // read the client IP from X-Forwarded-For (only behind a reverse proxy)
   AI_REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(90_000),
   RATE_LIMIT_TURNS_PER_MINUTE: z.coerce.number().int().positive().default(20),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),

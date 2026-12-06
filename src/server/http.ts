@@ -76,13 +76,19 @@ export function route<P = Record<string, string>>(handler: Handler<P>, opts: { l
   };
 }
 
+/** Client IP, only when a trusted proxy supplies it: the last X-Forwarded-For entry is the one it appended. */
+export function clientIp(req: Request): string | undefined {
+  return env().TRUST_PROXY ? req.headers.get("x-forwarded-for")?.split(",").pop()?.trim() || undefined : undefined;
+}
+
 export function publicRoute<P = Record<string, string>>(handler: PublicHandler<P>, opts: { limit?: number; name: string }) {
   return async (req: Request, ctx: Ctx<P>) => {
     try {
       assertSameOrigin(req);
       if (opts.limit) {
-        const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-        const rl = rateLimit(`${ip}:${opts.name}`, opts.limit);
+        // Without a client IP all clients share one larger bucket.
+        const ip = clientIp(req);
+        const rl = ip ? rateLimit(`${ip}:${opts.name}`, opts.limit) : rateLimit(`shared:${opts.name}`, opts.limit * 6);
         if (!rl.ok) throw fail(429, "rate_limited", "Too many attempts. Try again shortly.", { retryAfterMs: rl.retryAfterMs });
       }
       return wrapResult(await handler({ req, params: await ctx.params }));

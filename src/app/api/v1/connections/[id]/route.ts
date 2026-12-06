@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { db } from "@/server/db";
+import { getProvider } from "@/server/ai/catalog";
 import { connectionAad } from "@/server/ai/registry";
 import { maskKey, seal } from "@/server/crypto/secrets";
-import { body, route } from "@/server/http";
+import { body, fail, route } from "@/server/http";
 import { ownedConnection, toConnectionDTO } from "@/server/services/connections";
 
 const Patch = z.object({
@@ -17,6 +18,7 @@ const Patch = z.object({
 export const PATCH = route<{ id: string }>(async ({ req, user, params }) => {
   const c = await ownedConnection(user.id, params.id);
   const input = await body(req, Patch);
+  if (input.baseUrl && !getProvider(c.providerId)?.baseUrlEditable) throw fail(400, "base_url_fixed", "This provider's endpoint cannot be changed.");
   const keyData = input.apiKey
     ? (() => {
         const s = seal(input.apiKey!, connectionAad(c));
@@ -35,6 +37,8 @@ export const PATCH = route<{ id: string }>(async ({ req, user, params }) => {
       ...keyData,
     },
   });
+  if (input.defaultModel !== undefined)
+    await db.userPreferences.updateMany({ where: { userId: user.id, defaultConnectionId: c.id }, data: { defaultModel: input.defaultModel } });
   return { connection: toConnectionDTO(row) };
 });
 
