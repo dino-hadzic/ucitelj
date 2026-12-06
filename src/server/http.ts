@@ -81,9 +81,10 @@ export function publicRoute<P = Record<string, string>>(handler: PublicHandler<P
     try {
       assertSameOrigin(req);
       if (opts.limit) {
-        // Without a trusted proxy the header is client-controlled and would let anyone dodge the limit.
-        const ip = (env().TRUST_PROXY && req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()) || "local";
-        const rl = rateLimit(`${ip}:${opts.name}`, opts.limit);
+        // Only the entry appended by the trusted proxy (the last one) is reliable; earlier ones are client-supplied.
+        // Without a proxy there is no client IP, so all clients share one larger bucket.
+        const ip = env().TRUST_PROXY ? req.headers.get("x-forwarded-for")?.split(",").pop()?.trim() : undefined;
+        const rl = ip ? rateLimit(`${ip}:${opts.name}`, opts.limit) : rateLimit(`shared:${opts.name}`, opts.limit * 6);
         if (!rl.ok) throw fail(429, "rate_limited", "Too many attempts. Try again shortly.", { retryAfterMs: rl.retryAfterMs });
       }
       return wrapResult(await handler({ req, params: await ctx.params }));
