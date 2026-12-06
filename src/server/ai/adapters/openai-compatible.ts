@@ -55,6 +55,14 @@ export const openAICompatible: AIAdapter = {
         timeoutMs: ctx.timeoutMs,
         label: "The AI provider",
         signal: req.signal,
+      }).then((res) => {
+        // OpenRouter reports failures that happen after the 200 headers as an error object in the body.
+        const data = (res.json ?? {}) as OAIResponse;
+        if (data.error && !data.choices?.length) {
+          const code = Number(data.error.code);
+          throw errorFromStatus(code >= 400 && code < 600 ? code : 502, "The AI provider", String(redact(data.error.message ?? "")).slice(0, 500));
+        }
+        return res;
       });
     const send = async (withFormat: boolean) => {
       try {
@@ -78,11 +86,6 @@ export const openAICompatible: AIAdapter = {
       } else throw e;
     }
     const data = (res.json ?? {}) as OAIResponse;
-    // OpenRouter reports failures that happen after the 200 headers as an error object in the body.
-    if (data.error && !data.choices?.length) {
-      const code = Number(data.error.code);
-      throw errorFromStatus(code >= 400 && code < 600 ? code : 502, "The AI provider", String(redact(data.error.message ?? "")).slice(0, 500));
-    }
     const choice = data.choices?.[0];
     if (choice?.message?.refusal) throw new AIError("refused", "The model declined to respond to this message.");
     const text = choice?.message?.content ?? "";

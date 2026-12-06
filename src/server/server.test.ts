@@ -104,3 +104,26 @@ describe("provider responses that fail after the headers", () => {
     expect(err.kind).toBe("quota");
   });
 });
+
+describe("embedded provider errors", () => {
+  it("retries a 200-body 402 with the affordable budget", async () => {
+    const http = await import("node:http");
+    const bodies: { max_tokens: number }[] = [];
+    const srv = http.createServer((req, res) => {
+      let b = "";
+      req.on("data", (c) => (b += c));
+      req.on("end", () => {
+        bodies.push(JSON.parse(b));
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(bodies.length === 1 ? '{"error":{"code":402,"message":"This request requires more credits. You requested up to 4000 tokens, but can only afford 2500."}}' : '{"choices":[{"message":{"content":"ok"}}]}');
+      });
+    });
+    await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
+    const port = (srv.address() as import("node:net").AddressInfo).port;
+    const { openAICompatible } = await import("./ai/adapters/openai-compatible");
+    const out = await openAICompatible.chat({ model: "m", system: "s", messages: [{ role: "user", content: "hi" }], maxTokens: 4000 }, { baseUrl: `http://127.0.0.1:${port}`, apiKey: null, extraHeaders: {}, timeoutMs: 2000, capabilities: { jsonMode: "none" } } as never);
+    srv.close();
+    expect(out.text).toBe("ok");
+    expect(bodies.map((b) => b.max_tokens)).toEqual([4000, 2500]);
+  });
+});
