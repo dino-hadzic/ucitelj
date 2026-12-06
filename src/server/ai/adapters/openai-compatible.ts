@@ -1,6 +1,7 @@
 import "server-only";
 import type { AIAdapter, ChatRequest, ProviderContext } from "../types";
-import { AIError } from "../types";
+import { AIError, errorFromStatus } from "../types";
+import { redact } from "../../logger";
 import { fetchJson } from "./http";
 
 /**
@@ -20,6 +21,7 @@ export function affordableTokens(detail = ""): { requested: number; afford: numb
 }
 
 type OAIResponse = {
+  error?: { code?: number | string; message?: string };
   choices?: { message?: { content?: string | null; refusal?: string | null }; finish_reason?: string }[];
   usage?: { prompt_tokens?: number; completion_tokens?: number };
 };
@@ -75,7 +77,12 @@ export const openAICompatible: AIAdapter = {
         res = await send(false);
       } else throw e;
     }
-    const data = res.json as OAIResponse;
+    const data = (res.json ?? {}) as OAIResponse;
+    // OpenRouter reports failures that happen after the 200 headers as an error object in the body.
+    if (data.error && !data.choices?.length) {
+      const code = Number(data.error.code);
+      throw errorFromStatus(code >= 400 && code < 600 ? code : 502, "The AI provider", String(redact(data.error.message ?? "")).slice(0, 500));
+    }
     const choice = data.choices?.[0];
     if (choice?.message?.refusal) throw new AIError("refused", "The model declined to respond to this message.");
     const text = choice?.message?.content ?? "";

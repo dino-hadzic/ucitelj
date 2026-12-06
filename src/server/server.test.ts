@@ -66,3 +66,41 @@ describe("SSRF guard", () => {
       await expect(assertSafeEndpoint(u, false)).rejects.toThrow(/Private-network/);
   });
 });
+
+describe("provider responses that fail after the headers", () => {
+  async function serve(handler: (res: import("node:http").ServerResponse) => void) {
+    const http = await import("node:http");
+    const srv = http.createServer((_req, res) => handler(res));
+    await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
+    const port = (srv.address() as import("node:net").AddressInfo).port;
+    return { url: `http://127.0.0.1:${port}`, close: () => srv.close() };
+  }
+
+  it("turns a timeout while reading the body into an AIError", async () => {
+    const { fetchJson } = await import("./ai/adapters/http");
+    const { AIError } = await import("./ai/types");
+    const s = await serve((res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.write("\n");
+    });
+    const err = await fetchJson(s.url, { timeoutMs: 300, label: "P" }).catch((e) => e);
+    s.close();
+    expect(err).toBeInstanceOf(AIError);
+    expect(err.kind).toBe("timeout");
+  });
+
+  it("maps an error object in a 200 body to its status", async () => {
+    const { openAICompatible } = await import("./ai/adapters/openai-compatible");
+    const { AIError } = await import("./ai/types");
+    const s = await serve((res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end('\n\n{"error":{"code":402,"message":"Insufficient credits"}}');
+    });
+    const err = await openAICompatible
+      .chat({ model: "m", system: "s", messages: [{ role: "user", content: "hi" }] }, { baseUrl: s.url, apiKey: null, extraHeaders: {}, timeoutMs: 2000, capabilities: { jsonMode: "none" } } as never)
+      .catch((e) => e);
+    s.close();
+    expect(err).toBeInstanceOf(AIError);
+    expect(err.kind).toBe("quota");
+  });
+});

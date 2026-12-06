@@ -12,15 +12,17 @@ export async function fetchJson(
   const outer = init.signal;
   if (outer) outer.addEventListener("abort", () => ctrl.abort(outer.reason), { once: true });
   let res: Response;
+  let text: string;
+  // The timeout also covers the body: some providers send headers at once and the reply much later.
   try {
     res = await fetch(url, { ...init, signal: ctrl.signal, cache: "no-store", redirect: "manual" });
+    text = await res.text();
   } catch (e) {
-    clearTimeout(timer);
     if (ctrl.signal.aborted) throw new AIError("timeout", `${init.label} did not respond in time.`, undefined, true);
-    throw new AIError("network", `Could not reach ${init.label}. Check the endpoint and your connection.`, undefined, true, String(redact((e as Error).message)));
+    throw new AIError("network", `Could not reach ${init.label}, or the connection dropped mid-reply. Check the endpoint and your connection.`, undefined, true, String(redact((e as Error).message)));
+  } finally {
+    clearTimeout(timer);
   }
-  clearTimeout(timer);
-  const text = await res.text();
   if (!res.ok) throw errorFromStatus(res.status, init.label, String(redact(text.slice(0, 500))));
   try {
     return { json: JSON.parse(text), status: res.status };
