@@ -30,6 +30,9 @@ describe("log redaction", () => {
 
 describe("structured output helpers", () => {
   it("extracts JSON from fenced or chatty output", async () => {
+    const { affordableTokens } = await import("./ai/adapters/openai-compatible");
+    expect(affordableTokens('{"error":{"message":"This request requires more credits, or fewer max_tokens. You requested up to 6000 tokens, but can only afford 2103. To increase, visit https://openrouter.ai/settings/credits","code":402}}')).toEqual({ requested: 6000, afford: 2103 });
+    expect(affordableTokens("insufficient_quota")).toBeNull();
     const { extractJson } = await import("./ai/structured");
     expect(extractJson('Sure!\n```json\n{"a":1}\n```')).toEqual({ a: 1 });
     expect(extractJson('prefix {"a":{"b":2}} suffix')).toEqual({ a: { b: 2 } });
