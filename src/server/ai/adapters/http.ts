@@ -13,7 +13,7 @@ export async function fetchJson(
   if (outer) outer.addEventListener("abort", () => ctrl.abort(outer.reason), { once: true });
   let res: Response;
   try {
-    res = await fetch(url, { ...init, signal: ctrl.signal, cache: "no-store" });
+    res = await fetch(url, { ...init, signal: ctrl.signal, cache: "no-store", redirect: "manual" });
   } catch (e) {
     clearTimeout(timer);
     if (ctrl.signal.aborted) throw new AIError("timeout", `${init.label} did not respond in time.`, undefined, true);

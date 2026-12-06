@@ -79,6 +79,7 @@ export interface TurnResponse {
   messages: MessageDTO[];
   skillMap: SkillMapView | null;
   redirectSessionId?: string;
+  followUpError?: { code: string; message: string; reason?: string };
 }
 
 export interface ConnectionDTO {

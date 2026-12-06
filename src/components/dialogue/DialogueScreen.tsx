@@ -82,6 +82,7 @@ export function DialogueScreen({ initial }: { initial: SessionView }) {
         const newest = [...r.messages].reverse().find((x) => x.role === "mentor");
         if (newest && prefs.typewriter && motion) setAnimId(newest.id);
         if (showProgress || r.messages.some((x) => x.meta?.showMap || x.meta?.levelChanges?.length)) refreshView().catch(() => {});
+        if (r.followUpError) setError({ message: r.followUpError.message, code: r.followUpError.code, detail: r.followUpError.reason, retryText: null });
       } catch (e) {
         const err = e instanceof ApiError ? e : new ApiError(0, "error", "Something went wrong.");
         setMessages((m) => m.filter((x) => !x.id.startsWith("local-")));

@@ -81,7 +81,8 @@ export function publicRoute<P = Record<string, string>>(handler: PublicHandler<P
     try {
       assertSameOrigin(req);
       if (opts.limit) {
-        const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+        // Without a trusted proxy the header is client-controlled and would let anyone dodge the limit.
+        const ip = (env().TRUST_PROXY && req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()) || "local";
         const rl = rateLimit(`${ip}:${opts.name}`, opts.limit);
         if (!rl.ok) throw fail(429, "rate_limited", "Too many attempts. Try again shortly.", { retryAfterMs: rl.retryAfterMs });
       }

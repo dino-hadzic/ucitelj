@@ -20,8 +20,8 @@ export async function loadSnap(userId: string, sessionId: string): Promise<Loade
   const [skills, pendingQ, assessments, events, misconceptions] = await Promise.all([
     db.skill.findMany({ where: { sessionId }, orderBy: { order: "asc" } }),
     db.question.findFirst({ where: { sessionId, resolved: false }, orderBy: { askedAt: "desc" } }),
-    db.assessment.findMany({ where: { sessionId }, orderBy: { createdAt: "asc" }, take: 2000 }),
-    db.masteryEvent.findMany({ where: { sessionId }, orderBy: { createdAt: "asc" }, take: 2000 }),
+    db.assessment.findMany({ where: { sessionId }, orderBy: { createdAt: "desc" }, take: 2000 }).then((r) => r.reverse()),
+    db.masteryEvent.findMany({ where: { sessionId }, orderBy: { createdAt: "desc" }, take: 2000 }).then((r) => r.reverse()),
     db.misconception.findMany({ where: { sessionId }, orderBy: { createdAt: "asc" } }),
   ]);
   const keyById = new Map(skills.map((s) => [s.id, s.key]));
