@@ -37,6 +37,8 @@ export const PATCH = route<{ id: string }>(async ({ req, user, params }) => {
       ...keyData,
     },
   });
+  if (input.defaultModel !== undefined)
+    await db.userPreferences.updateMany({ where: { userId: user.id, defaultConnectionId: c.id }, data: { defaultModel: input.defaultModel } });
   return { connection: toConnectionDTO(row) };
 });
 
