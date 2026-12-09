@@ -141,6 +141,7 @@ launcher.
 | Browser doesn't open | Open <http://127.0.0.1:3999> yourself. |
 | Phone: “Your connection is not private” | The certificate isn't installed on the phone yet. Open the setup address from the QR code again and repeat the install step. If you deleted `.ucitelj`, the phone needs the new certificate. |
 | Phone can't open the QR address | Phone and computer must be on the same Wi-Fi (not a guest network). Check the firewall (above). The launcher lists other addresses to try. |
+| Installed app stopped connecting, but the launcher runs | The computer's address on your network probably changed (the router gives out addresses). Scan the new QR code in the launcher and install the app again. To keep the address fixed, reserve it for this computer in your router's DHCP settings. The Tailscale address never changes. |
 | No **Install app** in Chrome's menu | Sign in over the `https://` address, update Chrome from the Play Store, and use Chrome rather than Mi Browser. |
 | Tailscale: “HTTPS (Serve) is not enabled” | Open the link the launcher shows, enable HTTPS certificates, then press **Restart**. |
 | Anything else | `.ucitelj/launcher.log`, or the **Log** panel in the launcher. |
