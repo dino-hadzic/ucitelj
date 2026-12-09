@@ -50,6 +50,12 @@
   .src { color:var(--dim); } .src-launcher { color:var(--accent); }
   ol.next { margin:0; padding-left:1.4em; display:grid; gap:6px; }
   .hidden { display:none !important; }
+  .phone { display:grid; grid-template-columns:180px 1fr; gap:16px; align-items:start; margin-top:8px; }
+  .phone + .phone { margin-top:16px; padding-top:16px; box-shadow:inset 0 2px 0 var(--dim); }
+  .phone img { width:180px; height:180px; image-rendering:pixelated; background:#fff; }
+  .phone h3 { margin:0 0 6px; font-size:1rem; color:var(--text); }
+  .phone ol { margin:6px 0 0; padding-left:1.3em; display:grid; gap:4px; }
+  @media (max-width:560px) { .phone { grid-template-columns:1fr; } }
   @media (max-width:560px) { ol.steps li { grid-template-columns:2em 1fr; } ol.steps li .d { grid-column:2; } }
 </style>
 </head>
@@ -74,6 +80,11 @@
     </div>
   </section>
 
+  <section class="frame accent hidden" id="phoneBox" aria-live="polite">
+    <h2>Use it on your phone</h2>
+    <div id="phoneBody"></div>
+  </section>
+
   <section class="frame">
     <h2>Progress</h2>
     <ol class="steps" id="steps"></ol>
@@ -96,14 +107,19 @@
           <input type="text" name="externalUrl" placeholder="postgresql://user:password@localhost:5432/ucitelj?schema=public" autocomplete="off" spellcheck="false">
         </div>
       </fieldset>
+      <fieldset style="border:0;padding:0;margin:0 0 12px">
+        <legend class="field"><span>Phone and tablet</span></legend>
+        <label class="choice"><input type="checkbox" name="lan"><span><b>On my home Wi-Fi</b><br><span class="muted small">Phones and tablets on the same Wi-Fi can open Učitelj and install it as an app. The phone installs a certificate from this computer once. Your firewall may ask for permission: allow <b>private networks</b>. Anyone on the network can reach the login page.</span></span></label>
+        <label class="choice"><input type="checkbox" name="tailscale"><span><b>Anywhere, with Tailscale</b> <span id="tsState" class="small"></span><br><span class="muted small">Works on mobile data too, through your own private Tailscale network (free). Install Tailscale on this computer and the phone and sign in to the same account on both. Not reachable from the open internet.</span></span></label>
+      </fieldset>
       <details>
         <summary class="muted" style="cursor:pointer">Advanced options</summary>
         <div class="grid2" style="margin-top:12px">
           <label class="field"><span>App port</span><input type="number" name="appPort" min="1024" max="65535"></label>
+          <label class="field"><span>Phone port (Wi-Fi)</span><input type="number" name="httpsPort" min="1024" max="65535"></label>
           <label class="field"><span>Mode</span>
             <select name="mode"><option value="production">Production (fast, recommended)</option><option value="development">Development (hot reload, allows the mock provider)</option></select></label>
         </div>
-        <label class="choice"><input type="checkbox" name="lan"><span>Allow other devices on my network (phone, tablet) to open the app<br><span class="muted small">Your firewall may ask for permission. Anyone on the network can reach the login page.</span></span></label>
         <label class="choice"><input type="checkbox" name="autoStart"><span>Start the app automatically when the launcher opens</span></label>
       </details>
       <div class="row" style="margin-top:12px">
@@ -214,13 +230,41 @@ function render() {
     if (st.appUrl) { a.href = st.appUrl + a.dataset.app; a.target = "_blank"; a.rel = "noopener"; a.removeAttribute("aria-disabled"); a.title = ""; }
     else { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); a.title = "Start Učitelj first"; }
   });
+  $("tsState").textContent = st.tailscaleInstalled ? "· installed on this computer" : "· not installed (tailscale.com/download)";
+  $("tsState").className = "small " + (st.tailscaleInstalled ? "ok" : "muted");
+  renderPhone(running);
   if (!formLoaded || !formDirty) loadForm();
+}
+
+let phoneHtml = "";
+function renderPhone(running) {
+  const p = st.phone, c = st.config, parts = [];
+  const qr = (u) => `<img src="/api/qr?u=${encodeURIComponent(u)}" alt="QR code for ${esc(u)}" width="180" height="180">`;
+  const err = (msg, link) => `<p class="error small">${esc(msg)}${link ? ` <a href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a>` : ""}</p>`;
+  if (running && c.lan) {
+    parts.push(p.wifi.setupUrl
+      ? `<div class="phone">${qr(p.wifi.setupUrl)}<div><h3>Same Wi-Fi</h3><p class="small" style="margin:0">Scan with the phone's camera, or type <code>${esc(p.wifi.setupUrl)}</code> into Chrome. The page that opens walks you through it:</p>
+        <ol class="small"><li>Download and install the certificate (once per phone).</li><li>Open Učitelj and sign in.</li><li>Chrome <b>⋮</b> → <b>Install app</b>. Start it from the home-screen icon.</li></ol>
+        ${p.wifi.otherUrls.length ? `<p class="small muted">Not working? Try: ${p.wifi.otherUrls.map(esc).join(", ")}</p>` : ""}
+        <p class="small muted" style="margin-bottom:0">Certificate fingerprint: <code style="word-break:break-all">${esc(p.wifi.fingerprint)}</code></p></div></div>`
+      : `<div class="phone" style="grid-template-columns:1fr"><div><h3>Same Wi-Fi</h3>${err(p.wifi.error || "Not ready yet.")}</div></div>`);
+  }
+  if (running && c.tailscale) {
+    parts.push(p.ts.url
+      ? `<div class="phone">${qr(p.ts.url)}<div><h3>Anywhere (Tailscale)</h3><ol class="small"><li>Install <b>Tailscale</b> from the Play Store and sign in with the same account as this computer.</li><li>Scan the code, or open <code>${esc(p.ts.url)}</code> in Chrome, and sign in to Učitelj.</li><li>Chrome <b>⋮</b> → <b>Install app</b>.</li></ol>
+        <p class="small muted" style="margin-bottom:0">Keep Tailscale switched on in the phone. No certificate needed.</p></div></div>`
+      : `<div class="phone" style="grid-template-columns:1fr"><div><h3>Anywhere (Tailscale)</h3>${err(p.ts.error || "Not ready yet.", p.ts.enableUrl)}</div></div>`);
+  }
+  if (!running && (c.lan || c.tailscale)) parts.push(`<p class="muted small" style="margin:0">Start Učitelj to get the phone address and QR code.</p>`);
+  const html = parts.join("");
+  $("phoneBox").classList.toggle("hidden", !html);
+  if (html !== phoneHtml) { phoneHtml = html; $("phoneBody").innerHTML = html; }
 }
 
 function loadForm() {
   const f = $("cfg"), c = st.config;
   f.dbMode.value = c.dbMode; f.externalUrl.value = c.externalUrl; f.appPort.value = c.appPort;
-  f.mode.value = c.mode; f.lan.checked = c.lan; f.autoStart.checked = c.autoStart;
+  f.mode.value = c.mode; f.lan.checked = c.lan; f.tailscale.checked = c.tailscale; f.httpsPort.value = c.httpsPort; f.autoStart.checked = c.autoStart;
   $("extWrap").classList.toggle("hidden", c.dbMode !== "external");
   formLoaded = true;
 }
@@ -243,7 +287,7 @@ async function poll() {
 
 async function saveForm() {
   const f = $("cfg");
-  await post("/api/config", { dbMode: f.dbMode.value, externalUrl: f.externalUrl.value, appPort: Number(f.appPort.value), mode: f.mode.value, lan: f.lan.checked, autoStart: f.autoStart.checked });
+  await post("/api/config", { dbMode: f.dbMode.value, externalUrl: f.externalUrl.value, appPort: Number(f.appPort.value), mode: f.mode.value, lan: f.lan.checked, tailscale: f.tailscale.checked, httpsPort: Number(f.httpsPort.value), autoStart: f.autoStart.checked });
   formDirty = false;
 }
 

@@ -15,10 +15,12 @@ import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
+import { createRequire } from "node:module";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { ensureCerts, findTailscale, lanAddresses, qrSvg, startGateway, tailscaleServe, tailscaleUnserve } from "./phone.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const STATE_DIR = path.join(ROOT, ".ucitelj");
@@ -31,6 +33,8 @@ const PG_DATA = path.join(STATE_DIR, "pgdata");
 const PG_PACKAGE = "embedded-postgres@16.16.0-beta.19";
 const IS_WIN = process.platform === "win32";
 const PG_URL_RE = /^postgres(ql)?:\/\/\S+$/;
+const CERT_DIR = path.join(STATE_DIR, "certs");
+const requireFromApp = createRequire(path.join(ROOT, "package.json"));
 const DOCKER_URL = "postgresql://ucitelj:ucitelj_dev_password@localhost:5433/ucitelj?schema=public";
 
 // ------------------------------------------------------------------ arguments
@@ -83,6 +87,8 @@ const DEFAULT_CONFIG = {
   pgPort: 5434,
   mode: "production", // production | development
   lan: false,
+  httpsPort: 3443, // phone gateway (https app + http setup page) when lan is on
+  tailscale: false,
   autoStart: true,
 };
 
@@ -613,6 +619,7 @@ async function startApp() {
 
 let stopping = false;
 async function stopApp() {
+  await stopPhone();
   if (!appChild) return;
   stopping = true;
   const child = appChild;
@@ -637,6 +644,73 @@ async function stopDb() {
     log(`Stopping PostgreSQL: ${e.message}`);
   }
   embeddedPg = null;
+}
+
+// ------------------------------------------------------------------ phone access
+
+const PHONE_PAGE = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "phone.html"), "utf8");
+const emptyPhone = () => ({ wifi: { setupUrl: null, appUrl: null, otherUrls: [], fingerprint: null, error: null }, ts: { url: null, error: null, enableUrl: null } });
+let phone = emptyPhone();
+let gateway = null; // { close, key }
+let tsServed = false;
+
+/** Start, keep or stop the Wi-Fi gateway and Tailscale Serve to match the settings. Problems are shown, not fatal. */
+async function syncPhone() {
+  if (!appUrl) return;
+  const appPort = Number(new URL(appUrl).port);
+  if (config.lan) {
+    try {
+      const ips = lanAddresses();
+      if (!ips.length) throw new Error("No home-network (Wi-Fi/Ethernet) address found on this computer. Connect it to your router and press Restart.");
+      const key = JSON.stringify([config.httpsPort, appPort, ips]);
+      if (gateway?.key !== key) {
+        await gateway?.close();
+        gateway = null;
+        const certs = ensureCerts(CERT_DIR, ips, requireFromApp("node-forge"));
+        if (certs.created) log("Created a local certificate authority for phones (.ucitelj/certs). Each phone installs it once.");
+        if (!(await portFree(config.httpsPort, "0.0.0.0"))) throw new Error(`Port ${config.httpsPort} (phone access) is used by another program. Choose another phone port in Advanced options.`);
+        const page = (appHttps, fp) => PHONE_PAGE.replaceAll("__APP_URL__", appHttps).replaceAll("__FINGERPRINT__", fp);
+        const g = await startGateway({ port: config.httpsPort, appPort, certs, setupPage: page, log });
+        gateway = { ...g, key, fingerprint: certs.fingerprint };
+      }
+      const urls = ips.map((ip) => `http://${ip}:${config.httpsPort}/`);
+      phone.wifi = { setupUrl: urls[0], appUrl: `https://${ips[0]}:${config.httpsPort}`, otherUrls: urls.slice(1), fingerprint: gateway.fingerprint, error: null };
+    } catch (e) {
+      phone.wifi = { ...emptyPhone().wifi, error: e.message };
+      log(`Phone access (Wi-Fi): ${e.message}`);
+    }
+  } else if (gateway) {
+    await gateway.close();
+    gateway = null;
+    phone.wifi = emptyPhone().wifi;
+  }
+  const bin = config.tailscale || tsServed ? findTailscale(true) : null;
+  if (config.tailscale) {
+    if (!bin) phone.ts = { url: null, enableUrl: null, error: "Tailscale is not installed on this computer. Install it from tailscale.com/download, sign in, then press Restart." };
+    else {
+      const r = await tailscaleServe(bin, appPort, stamps().tailscaleTarget);
+      phone.ts = { url: r.url ?? null, error: r.error ?? null, enableUrl: r.enableUrl ?? null };
+      if (r.url) {
+        tsServed = true;
+        setStamp("tailscaleTarget", r.target);
+      } else log(`Phone access (Tailscale): ${r.error}${r.enableUrl ? ` ${r.enableUrl}` : ""}`);
+    }
+  } else if (tsServed && bin) {
+    await tailscaleUnserve(bin);
+    tsServed = false;
+    phone.ts = emptyPhone().ts;
+  }
+}
+
+async function stopPhone() {
+  await gateway?.close();
+  gateway = null;
+  if (tsServed) {
+    const bin = findTailscale();
+    if (bin) await tailscaleUnserve(bin);
+    tsServed = false;
+  }
+  phone = emptyPhone();
 }
 
 // ------------------------------------------------------------------ actions
@@ -669,8 +743,11 @@ async function startAll({ forceDeps = false, forceBuild = false, open = true } =
   if (forceBuild || (config.mode === "production" && stamps().build !== sourceHash())) await stopApp();
   await ensureBuild(forceBuild);
   await startApp();
+  await syncPhone();
   log(`Učitelj is ready: ${appUrl}`);
   for (const u of lanUrls()) log(`Other devices on your network can use: ${u}`);
+  if (phone.wifi.setupUrl) log(`Phone setup (same Wi-Fi): ${phone.wifi.setupUrl}`);
+  if (phone.ts.url) log(`Phone (Tailscale): ${phone.ts.url}`);
   if (open) openBrowser(appUrl);
 }
 
@@ -777,6 +854,8 @@ async function status() {
     lastError,
     appUrl,
     lanUrls: lanUrls(),
+    phone,
+    tailscaleInstalled: !!findTailscale(),
     config: { ...publicConfig, externalUrl: maskUrl(config.externalUrl) },
     steps: steps.map((s) => ({ ...s, ...stepState[s.id] })),
     platform: IS_WIN ? "windows" : process.platform,
@@ -822,6 +901,12 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "GET" && url.pathname === "/api/ping") return json(res, 200, { app: "ucitelj-launcher" });
     if (req.method === "GET" && url.pathname === "/api/status") return json(res, 200, await status());
+    if (req.method === "GET" && url.pathname === "/api/qr") {
+      const u = url.searchParams.get("u");
+      if (!u || ![phone.wifi.setupUrl, phone.ts.url].includes(u)) return json(res, 404, { error: "unknown address" });
+      res.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "no-store" });
+      return res.end(await qrSvg(requireFromApp, u));
+    }
     if (req.method === "GET" && url.pathname === "/api/logs") {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
       for (const e of logLines.slice(-800)) res.write(`data: ${JSON.stringify(e)}\n\n`);
@@ -849,6 +934,13 @@ const server = http.createServer(async (req, res) => {
         }
         if (["production", "development"].includes(body.mode)) next.mode = body.mode;
         if (typeof body.lan === "boolean") next.lan = body.lan;
+        if (typeof body.tailscale === "boolean") next.tailscale = body.tailscale;
+        if (body.httpsPort !== undefined) {
+          const p = Number(body.httpsPort);
+          if (!Number.isInteger(p) || p < 1024 || p > 65535) return json(res, 400, { error: "Port must be between 1024 and 65535." });
+          next.httpsPort = p;
+        }
+        if (next.lan && next.httpsPort === next.appPort) return json(res, 400, { error: "The phone port must differ from the app port." });
         if (typeof body.autoStart === "boolean") next.autoStart = body.autoStart;
         config = next;
         saveConfig();
