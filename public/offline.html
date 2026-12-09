@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d0b14">
+<title>Učitelj · can't connect</title>
+<style>
+  :root { --bg:#0d0b14; --panel:#08070c; --text:#ece6d6; --accent:#d9a441; --dim:#5d566e; --px:4px; color-scheme:dark; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--text); font:17px/1.5 ui-monospace,"Droid Sans Mono","DejaVu Sans Mono",monospace; }
+  main { max-width:460px; margin:16px; padding:20px; background:var(--panel); box-shadow: inset var(--px) 0 0 var(--accent), inset calc(var(--px)*-1) 0 0 var(--accent), inset 0 var(--px) 0 var(--accent), inset 0 calc(var(--px)*-1) 0 var(--accent); }
+  h1 { margin:0 0 12px; font-size:1.1rem; letter-spacing:.16em; color:var(--accent); }
+  ul { padding-left:1.2em; } li { margin:4px 0; }
+  img { width:64px; height:64px; image-rendering:pixelated; float:right; margin:0 0 8px 12px; }
+  button { width:100%; min-height:48px; margin-top:8px; font:inherit; font-weight:700; border:0; cursor:pointer; background:var(--accent); color:var(--panel); }
+</style>
+</head>
+<body>
+<main>
+  <img src="/icon-192.png" alt="">
+  <h1>♦ CAN'T REACH UČITELJ</h1>
+  <p>Učitelj runs on your computer, and the phone can't reach it right now. Check that:</p>
+  <ul>
+    <li>the computer is on and the Učitelj launcher is open (press <b>Start</b> if it's stopped);</li>
+    <li>the phone is on the same Wi-Fi as the computer, or Tailscale is switched on in the phone.</li>
+    <li>the computer's address hasn't changed: if the launcher shows a different Wi-Fi address now, scan its new QR code.</li>
+  </ul>
+  <button onclick="location.reload()">Try again</button>
+</main>
+</body>
+</html>

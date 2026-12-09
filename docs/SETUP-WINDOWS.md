@@ -39,7 +39,7 @@ Double-click **`start.bat`** in the folder.
 **Quit (stop everything)** in the launcher stops the app and the database.
 
 If Windows Defender Firewall asks about `node.exe` or `postgres.exe`, you can click **Cancel**. Everything listens
-on `localhost` only, unless you turn on LAN access (see below).
+on `localhost` only, unless you turn on phone access (see [Use it on your phone](#use-it-on-your-phone)).
 
 ## 3. First steps in the app
 
@@ -55,13 +55,49 @@ on `localhost` only, unless you turn on LAN access (see below).
 * **Create desktop shortcut** in the launcher adds an `Ucitelj` shortcut to your desktop.
 * If the launcher is already running, `start.bat` just opens it again.
 
+## Use it on your phone
+
+Učitelj still runs on this computer; the phone opens it in Chrome and can install it as an app with its own
+icon. It works on older phones too (tested on a Redmi Note 8 Pro–sized screen). Chrome must be version 111 or
+newer: update it from the Play Store. Mi Browser and other built-in browsers can't install it.
+
+There are two ways to connect. You can turn on both in the launcher's **Phone and tablet** settings.
+
+**On your home Wi-Fi**
+
+1. Tick **On my home Wi-Fi** and press **Start** (or **Restart**). The launcher shows a QR code.
+2. Scan it with the phone's camera. A setup page opens in Chrome.
+3. Tap **Download certificate**, then install it: **Settings → search “certificate” → Install a certificate →
+   CA certificate → Install anyway** and pick `ucitelj-ca.crt`. Android needs a screen lock for this. You do this
+   once per phone.
+4. Tap **Open Učitelj**, sign in, then Chrome **⋮ → Install app** (or **Add to Home screen**).
+
+The certificate is made on this computer (in `.ucitelj\\certs`) and can only vouch for home-network addresses, not
+for real websites. When Windows Defender Firewall asks about `node.exe`, allow it on **Private networks**. Your
+Wi-Fi must be set to private for that: **Settings → Network & internet → Wi-Fi → your network → Private network**.
+
+**Anywhere, with Tailscale** (also on mobile data)
+
+1. Install Tailscale from <https://tailscale.com/download/windows> and sign in from its tray icon.
+2. Install **Tailscale** on the phone from the Play Store and sign in with the same account.
+3. Tick **Anywhere, with Tailscale** in the launcher and press **Restart**. The first time, the launcher may show a
+   link to enable HTTPS for your tailnet: open it, click enable, then **Restart** again.
+4. Scan the Tailscale QR code, sign in, and install the app from Chrome's **⋮** menu. No certificate is needed.
+
+Only devices signed in to your Tailscale account can reach it; it is not on the public internet.
+
+If the computer is off or the launcher is closed, the app shows a “Can't reach Učitelj” page; start the launcher
+and tap **Try again**.
+
 ## Launcher settings
 
 | Setting | What it does |
 |---|---|
 | App port | Default 3000. If the port is busy, the launcher uses the next free port for that run. |
 | Mode | **Production** (fast, built once) or **Development** (hot reload, for working on the code). |
-| Allow other devices on my network | Listens on all interfaces so phones and tablets can connect. Use it only on a trusted network. Cookies are sent over plain HTTP. |
+| On my home Wi-Fi | Phones on the same network can open the app over HTTPS on the phone port (default 3443) and install it. See [Use it on your phone](#use-it-on-your-phone). Use it only on a trusted network. The plain `http://<PC-IP>:3000` address also works, but without encryption and without app install. |
+| Anywhere, with Tailscale | Shares the app with your own Tailscale devices at `https://<computer>.<tailnet>.ts.net`. |
+| Phone port (Wi-Fi) | Default 3443. The QR code and certificate use it. |
 | Start automatically | Skips the setup screen on later runs and starts straight away. |
 
 **Tools**: **Rebuild** (force a fresh build), **Reinstall packages** (fixes a broken `node_modules`),
@@ -85,7 +121,11 @@ on `localhost` only, unless you turn on LAN access (see below).
 | `npm ci` fails | Check your internet connection or proxy, then click **Reinstall packages**. Antivirus scanning `node_modules` can also cause `EPERM` errors; retrying usually helps. |
 | Docker option fails | Start Docker Desktop and wait until it shows “Engine running”, or switch to **Portable PostgreSQL**. |
 | “Port 5433 is already used” | Another PostgreSQL is using that port. Stop it, or use **Portable PostgreSQL**. |
-| Can't sign in from another device | Turn on **Allow other devices on my network**, restart, and open `http://<your-PC-IP>:3000`. |
+| Phone: “Your connection is not private” | The certificate isn't installed on the phone yet. Open the setup address from the QR code again and repeat the install step. If you deleted `.ucitelj`, the phone needs the new certificate. |
+| Phone can't open the QR address | Phone and computer must be on the same Wi-Fi (not a guest network). Check the firewall (above). The launcher lists other addresses to try. |
+| Installed app stopped connecting, but the launcher runs | The computer's address on your network probably changed (the router gives out addresses). Scan the new QR code in the launcher and install the app again. To keep the address fixed, reserve it for this computer in your router's DHCP settings. The Tailscale address never changes. |
+| No **Install app** in Chrome's menu | Sign in over the `https://` address, update Chrome from the Play Store, and use Chrome rather than Mi Browser. |
+| Tailscale: “HTTPS (Serve) is not enabled” | Open the link the launcher shows, enable HTTPS certificates, then press **Restart**. |
 | Anything else | Open `.ucitelj\launcher.log`, or look at the **Log** panel in the launcher. |
 
 ## Manual setup (without the launcher)
