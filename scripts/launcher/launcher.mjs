@@ -578,6 +578,7 @@ async function startApp() {
   let port = config.appPort;
   if (!(await portFree(port)) || !(await portFree(port, "0.0.0.0"))) {
     port = await freePortFrom(port + 1);
+    if (config.lan && port === config.httpsPort) port = await freePortFrom(port + 1);
     log(`Port ${config.appPort} is in use by another program; using ${port} this time.`);
   }
   const origin = `http://localhost:${port}`;
