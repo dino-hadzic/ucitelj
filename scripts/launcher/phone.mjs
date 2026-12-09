@@ -279,9 +279,11 @@ export async function tailscaleServe(bin, appPort, ownedTarget) {
   const target = `http://127.0.0.1:${appPort}`;
   const cur = await tsRun(bin, ["serve", "status", "--json"], 8000);
   try {
-    const proxy = JSON.parse(cur.out || "{}").Web?.[`${st.dnsName}:443`]?.Handlers?.["/"]?.Proxy;
-    if (proxy && proxy !== target && proxy !== ownedTarget)
-      return { error: `Tailscale already shares something else at https://${st.dnsName} (${proxy}). Remove it with "tailscale serve reset" or keep this option off.` };
+    // Anything else on :443 (another proxy, files, text, other paths) would be replaced now and removed by "off" later.
+    const handlers = JSON.parse(cur.out || "{}").Web?.[`${st.dnsName}:443`]?.Handlers ?? {};
+    const other = Object.entries(handlers).find(([p, h]) => !(p === "/" && (h?.Proxy === target || h?.Proxy === ownedTarget)));
+    if (other)
+      return { error: `Tailscale already shares something else at https://${st.dnsName}${other[0]} (${other[1]?.Proxy ?? other[1]?.Path ?? "text"}). Remove it with "tailscale serve reset" or keep this option off.` };
   } catch {
     /* older CLI without --json: just try */
   }
