@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { User } from "@prisma/client";
 import { db } from "../db";
 import { env } from "../env";
@@ -17,10 +17,12 @@ export async function createAuthSession(userId: string, userAgent?: string | nul
     data: { userId, tokenHash: sha256(token), expiresAt, userAgent: userAgent?.slice(0, 200) ?? null },
   });
   const jar = await cookies();
+  // Plain-http installs need a non-Secure cookie. Behind the launcher's phone gateway the request is https; mark it Secure
+  // so the browser never sends it to the plain-http setup page on the same host. A spoofed header only breaks the spoofer's own login.
+  const viaHttps = (await headers()).get("x-forwarded-proto") === "https";
   jar.set(SESSION_COOKIE, token, {
     httpOnly: true,
-    // Follow the public origin so plain-http local and LAN installs can still sign in.
-    secure: new URL(env().APP_ORIGIN).protocol === "https:",
+    secure: viaHttps || new URL(env().APP_ORIGIN).protocol === "https:",
     sameSite: "lax",
     path: "/",
     expires: expiresAt,
