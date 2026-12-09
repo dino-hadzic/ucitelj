@@ -169,7 +169,16 @@ export function startGateway({ port, appPort, certs, setupPage, log }) {
   });
   const plain = http.createServer((req, res) => {
     const host = (req.headers.host ?? "").replace(/:\d+$/, "");
-    const url = new URL(req.url ?? "/", "http://x");
+    let url;
+    try {
+      url = new URL(req.url ?? "/", "http://x");
+    } catch {
+      url = null;
+    }
+    if (!url || !/^[\w.-]+$/.test(host)) {
+      res.writeHead(400);
+      return res.end();
+    }
     if (url.pathname === "/ucitelj-ca.crt") {
       res.writeHead(200, { "content-type": "application/x-x509-ca-cert", "content-disposition": 'attachment; filename="ucitelj-ca.crt"', "cache-control": "no-store" });
       return res.end(certs.caDer);
