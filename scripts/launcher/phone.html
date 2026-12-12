@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d0b14">
+<title>Učitelj · phone setup</title>
+<style>
+  :root { --bg:#0d0b14; --panel:#08070c; --text:#ece6d6; --accent:#d9a441; --dim:#5d566e; --ok:#7dffb0; --px:4px; color-scheme:dark; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:17px/1.5 ui-monospace,"Cascadia Mono","Droid Sans Mono","DejaVu Sans Mono",monospace; }
+  main { max-width:560px; margin:0 auto; padding:20px 14px 40px; display:grid; gap:14px; }
+  h1 { margin:0; font-size:1.25rem; letter-spacing:.18em; color:var(--accent); }
+  h2 { margin:0 0 8px; font-size:.85rem; letter-spacing:.16em; text-transform:uppercase; color:var(--accent); }
+  p { margin:0 0 8px; } .muted { color:#a59eb5; } .small { font-size:.85rem; } .ok { color:var(--ok); }
+  .frame { background:var(--panel); padding:16px; box-shadow: inset var(--px) 0 0 var(--b,var(--text)), inset calc(var(--px)*-1) 0 0 var(--b,var(--text)), inset 0 var(--px) 0 var(--b,var(--text)), inset 0 calc(var(--px)*-1) 0 var(--b,var(--text)); }
+  .frame.accent { --b:var(--accent); } .frame.dim { --b:var(--dim); } .frame.done { --b:var(--ok); }
+  .btn { display:flex; align-items:center; justify-content:center; min-height:48px; padding:0 16px; margin-top:8px; color:var(--text); background:var(--panel); text-decoration:none; font-weight:700;
+    box-shadow: inset var(--px) 0 0 var(--b,var(--text)), inset calc(var(--px)*-1) 0 0 var(--b,var(--text)), inset 0 var(--px) 0 var(--b,var(--text)), inset 0 calc(var(--px)*-1) 0 var(--b,var(--text)); }
+  .btn.primary { background:var(--accent); color:var(--panel); --b:var(--accent); }
+  ol { margin:0; padding-left:1.3em; display:grid; gap:6px; }
+  b { color:var(--accent); font-weight:700; }
+  code { word-break:break-all; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>♦ UČITELJ ON YOUR PHONE</h1>
+  <p class="muted small">Do steps 1–2 once per phone. Use <b>Chrome</b>: other browsers (Mi Browser, Opera…) can't install the app.</p>
+
+  <section class="frame accent hidden" id="ready">
+    <h2 class="ok">✓ Certificate installed</h2>
+    <p>This phone trusts Učitelj. Continue with step 3.</p>
+  </section>
+
+  <section class="frame" id="s1">
+    <h2>1 · Download the certificate</h2>
+    <p>It lets your phone check that it is really talking to Učitelj on your computer, so the connection is encrypted.</p>
+    <a class="btn primary" href="/ucitelj-ca.crt" download>Download certificate</a>
+    <p class="muted small" style="margin-top:8px">If Android asks for a name, type <b>Ucitelj</b> and choose <b>VPN and apps</b>. If it says it was installed, skip step 2.</p>
+  </section>
+
+  <section class="frame" id="s2">
+    <h2>2 · Install it</h2>
+    <ol>
+      <li>Open <b>Settings</b> and search for <b>certificate</b>.</li>
+      <li>Tap <b>Install a certificate</b> (or <b>Install from storage</b>) → <b>CA certificate</b> → <b>Install anyway</b>.</li>
+      <li>Pick <b>ucitelj-ca.crt</b> from <b>Downloads</b>.</li>
+      <li>Come back to this page.</li>
+    </ol>
+    <p class="muted small" style="margin-top:8px">Android needs a screen lock (PIN, pattern or password) to install certificates. On Xiaomi/Redmi phones: Settings → Passwords &amp; security → Privacy → Encryption &amp; credentials → Install a certificate.</p>
+    <p class="muted small">This certificate can only vouch for addresses in home networks, not for other websites. Fingerprint (SHA-256), to compare with the launcher on your computer: <code>__FINGERPRINT__</code></p>
+  </section>
+
+  <section class="frame" id="s3">
+    <h2>3 · Open Učitelj and install the app</h2>
+    <a class="btn primary" href="__APP_URL__/learn">Open Učitelj</a>
+    <ol style="margin-top:12px">
+      <li>Sign in.</li>
+      <li>Tap Chrome's <b>⋮</b> menu → <b>Install app</b> (or <b>Add to Home screen</b> → <b>Install</b>).</li>
+      <li>Start Učitelj from its icon on the home screen. It opens full screen, like any app.</li>
+    </ol>
+    <p class="muted small" style="margin-top:8px">If Chrome shows “Your connection is not private”, the certificate isn't installed yet: repeat step 2.</p>
+  </section>
+
+  <section class="frame dim">
+    <h2>Good to know</h2>
+    <p class="small">The app runs on your computer: keep the launcher open there, and stay on the same Wi-Fi. For use away from home, turn on <b>Tailscale</b> in the launcher.</p>
+    <p class="small muted">App address: <code>__APP_URL__</code></p>
+  </section>
+</main>
+<script>
+// A trusted certificate lets this request succeed; an untrusted one makes it fail.
+fetch("__APP_URL__/manifest.webmanifest", { mode: "no-cors", cache: "no-store" })
+  .then(() => { document.getElementById("ready").classList.remove("hidden"); for (const id of ["s1", "s2"]) document.getElementById(id).classList.add("hidden"); document.getElementById("s3").classList.add("done"); })
+  .catch(() => {});
+</script>
+</body>
+</html>

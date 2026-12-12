@@ -67,7 +67,7 @@ triggers a targeted check; it never raises a level by itself.
 
 ## Documentation
 
-* [docs/SETUP-WINDOWS.md](docs/SETUP-WINDOWS.md) and [docs/SETUP-LINUX.md](docs/SETUP-LINUX.md): installation, launcher, troubleshooting
+* [docs/SETUP-WINDOWS.md](docs/SETUP-WINDOWS.md) and [docs/SETUP-LINUX.md](docs/SETUP-LINUX.md): installation, launcher, using it on your phone, troubleshooting
 * [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): system design, invariants, security, risks
 * [docs/TUTORING_ENGINE.md](docs/TUTORING_ENGINE.md): how the Socratic rules are enforced
 * [docs/PROVIDERS.md](docs/PROVIDERS.md): provider integration guide and honest tested/untested status

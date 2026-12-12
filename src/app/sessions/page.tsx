@@ -75,7 +75,7 @@ export default function SessionsPage() {
         {sessions?.map((s) => (
           <li key={s.id}>
             <PixelFrame variant={s.state === "completed" ? "dim" : undefined} className="flex flex-wrap items-center justify-between gap-3 !py-3">
-              <Link href={`/learn/${s.id}`} className="min-w-0 flex-1">
+              <Link href={`/learn/${s.id}`} className="min-w-0 basis-full sm:basis-0 sm:flex-1">
                 <p className="truncate text-lg">{s.title}</p>
                 <p className="font-dialogue text-base opacity-70">
                   {LABEL[s.state] ?? s.state} · target {s.target}/5 · {new Date(s.lastActivityAt).toLocaleDateString()}
